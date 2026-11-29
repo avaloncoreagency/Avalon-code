@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getOwnerSession } from "@/lib/auth/session";
 import { BRIDGE_LIMITS } from "@/lib/project-bridge/policy";
+import { loadVersionManifest } from "@/lib/project-bridge/manifest";
 import { supabaseStore } from "@/lib/project-bridge/supabase";
 import { UUID } from "@/lib/project-bridge/http";
 import { writeZip } from "@/lib/project-bridge/zip-write";
@@ -22,16 +23,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const db = session.supabase;
   const [project, version] = await Promise.all([
     db.from("os_projects").select("id,name,module").eq("id", id).maybeSingle(),
-    db.from("os_project_versions").select("id,number,content_digest,sealed,created_at,kind").eq("id", versionId).eq("project_id", id).maybeSingle(),
+    db.from("os_project_versions").select("id,number,content_digest,sealed,created_at,kind,file_count").eq("id", versionId).eq("project_id", id).maybeSingle(),
   ]);
   if (!project.data || !version.data) return new Response("not_found", { status: 404 });
   if (!version.data.sealed) return new Response("version_not_sealed", { status: 409 });
-  const files = await db.from("os_project_files").select("path,sha256,size").eq("version_id", versionId).order("path").limit(BRIDGE_LIMITS.entries);
-  if (files.error || !files.data?.length) return new Response("files_unavailable", { status: 503 });
+  const files = await loadVersionManifest(db,versionId,version.data.file_count);
+  if (!files) return new Response("files_unavailable", { status: 503 });
   const store = supabaseStore(db);
   const entries: { path: string; bytes: Uint8Array }[] = [];
   let total = 0;
-  for (const f of files.data) {
+  for (const f of files) {
     if (f.path === "AVALON_EXPORT.json") continue;
     const bytes = await store.get("blobs/" + f.sha256);
     if (!bytes) return new Response("blob_missing", { status: 503 });

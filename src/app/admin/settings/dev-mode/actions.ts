@@ -13,7 +13,7 @@ export async function saveEntry(form: FormData) {
   const name = text("name"), state = text("state");
   const ownership = text("ownership"), category = text("category");
   const slug = repositorySlug(text("url"));
-  if (!["repository", "superpower", "skill"].includes(kind) || !name || !REVIEW.some(item => item === state) ||
+  if ((field(form,"id") !== "" && !id) || !["repository", "superpower", "skill"].includes(kind) || !name || !REVIEW.some(item => item === state) ||
       (!id && repository && (!slug || !["avalon", "external"].includes(ownership))) ||
       (!id && kind === "superpower" && !CATEGORIES.some(item => item === category))) back(path, { error: "invalid" });
 

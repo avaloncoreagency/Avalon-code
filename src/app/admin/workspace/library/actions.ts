@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { back, field, ownerForAction, uuidField } from "@/lib/os/actions";
 import { assertClientProject, clientProjectName, deployStatic, getDeployment, vercelConfig, VercelError } from "@/lib/project-bridge/vercel";
+import { loadVersionManifest } from "@/lib/project-bridge/manifest";
 import { supabaseStore } from "@/lib/project-bridge/supabase";
 
 const LIB = "/admin/workspace/library";
@@ -44,14 +45,13 @@ export async function recordSourceReview(form: FormData) {
     back(`${LIB}/${project}`, error ? { version, error } : { version, ok: "source_reviewed" });
   const evidence = field(form, "evidence").trim();
   if (field(form, "confirmed") !== "yes" || evidence.length < 12 || evidence.length > 2000) returnToVersion("source_review_required");
-  const [record, files] = await Promise.all([
-    supabase.from("os_project_versions").select("file_count,sealed").eq("id",version).eq("project_id",project).maybeSingle(),
-    supabase.from("os_project_files").select("sha256,size").eq("version_id",version).order("path").limit(2000),
-  ]);
-  if (!record.data?.sealed || files.error || !files.data || record.data.file_count !== files.data.length) return returnToVersion("files_unavailable");
+  const record = await supabase.from("os_project_versions").select("file_count,sealed").eq("id",version).eq("project_id",project).maybeSingle();
+  if (record.error || !record.data?.sealed) return returnToVersion("files_unavailable");
+  const files = await loadVersionManifest(supabase,version,record.data.file_count);
+  if (!files) return returnToVersion("files_unavailable");
   const store = supabaseStore(supabase);
-  for (let start = 0; start < files.data.length; start += 8) {
-    const valid = await Promise.all(files.data.slice(start,start+8).map(async file => {
+  for (let start = 0; start < files.length; start += 8) {
+    const valid = await Promise.all(files.slice(start,start+8).map(async file => {
       const bytes = await store.get("blobs/" + file.sha256);
       return bytes && bytes.length === Number(file.size) && createHash("sha256").update(bytes).digest("hex") === file.sha256;
     }));
@@ -105,11 +105,12 @@ export async function deployVersion(form: FormData) {
     await supabase.from("os_project_deployments").update({ state: code === "first_deployment_is_production" ? "blocked" : "error", error_code: code.slice(0, 200) }).eq("id", depId);
     back(path, { error: code.split(":")[0] });
   };
-  const files = await supabase.from("os_project_files").select("path,sha256").eq("version_id", version).limit(2000);
-  if (files.error || !files.data?.length) return fail("files_unavailable");
+  const record = await supabase.from("os_project_versions").select("file_count").eq("id",version).eq("project_id",project).eq("sealed",true).maybeSingle();
+  const files = record.data && await loadVersionManifest(supabase,version,record.data.file_count);
+  if (!files) return fail("files_unavailable");
   const store = supabaseStore(supabase);
   const payload: { path: string; bytes: Uint8Array }[] = [];
-  for (const f of files.data) {
+  for (const f of files) {
     const bytes = await store.get("blobs/" + f.sha256);
     if (!bytes || createHash("sha256").update(bytes).digest("hex") !== f.sha256) return fail("blob_missing");
     payload.push({ path: f.path, bytes });
