@@ -17,3 +17,25 @@ test('private export verification binds all restored bytes to the manifest and o
   assert.throws(() => verifyArchive(pack(Buffer.from('modified'))), /file_integrity_mismatch/);
   assert.throws(() => verifyArchive(pack(asset,{...manifest,files:[]})), /invalid_manifest/);
 });
+
+test('CLI reads one regular archive with a bounded descriptor', t => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { spawnSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'avalon-export-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  const raw = Buffer.from('QA');
+  const manifest = {format:'avalon-library-export/1',project:{id:'project'},version:{id:'v1',number:1,content_digest:'e'.repeat(64)},
+    files:[{path:'index.html',size:raw.length,sha256:hash(raw)}]};
+  const zip = writeZip([{path:'index.html',bytes:raw},{path:'AVALON_EXPORT.json',bytes:Buffer.from(JSON.stringify(manifest))}]);
+  const file = path.join(dir,'backup.zip');
+  fs.writeFileSync(file,zip);
+  const run = (entry,digest) => spawnSync(process.execPath,['scripts/project-bridge/verify-export.cjs',entry,digest],{encoding:'utf8'});
+  const valid = run(file,hash(zip));
+  assert.equal(valid.status,0,valid.stderr);
+  assert.equal(JSON.parse(valid.stdout).archive_sha256,hash(zip));
+  assert.match(run(dir,hash(zip)).stderr,/not_regular_file/);
+  const large = path.join(dir,'large.zip');
+  fs.writeFileSync(large,'');
+  fs.truncateSync(large,106*1024*1024);
+  assert.match(run(large,hash(zip)).stderr,/archive_too_large/);
+});
