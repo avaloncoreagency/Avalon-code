@@ -90,6 +90,8 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     await page.getByRole('heading',{name:'Developer Mode',exact:true}).waitFor();
     await page.getByRole('navigation',{name:i===0?'Herramientas de ingeniería':'Engineering tools'}).getByRole('link',{name:'Bridges',exact:true}).click();
     for (const label of ['Dev Bridge','Project Bridge','Creative Bridge']) await page.getByRole('heading',{name:label,exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:i===0?'Registro de desarrollo':'Development ledger',exact:true}).getAttribute('href'),'/admin/dev-bridge/ledger');
+    assert.equal(await page.locator('a[href="/admin/dev-bridge/ledger"]').count(),1);
     await page.goto(origin+BASE+'/source?q=Proyecto');
     const source = await page.getByRole('link',{name:i===0?'Archivos, versiones y respaldo':'Files, versions and backup'}).getAttribute('href');
     assert.equal(source,'/admin/workspace/library/'+pid+'?version='+version);
