@@ -93,6 +93,28 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     await page.goto(origin+BASE+'/source?q=Proyecto');
     const source = await page.getByRole('link',{name:i===0?'Archivos, versiones y respaldo':'Files, versions and backup'}).getAttribute('href');
     assert.equal(source,'/admin/workspace/library/'+pid+'?version='+version);
+    await page.goto(origin+source);
+    const handoff=page.getByRole('region',{name:i===0?'Continuar desarrollo':'Continue development'});
+    await handoff.waitFor();
+    const contextBox=handoff.getByRole('textbox',{name:i===0?'Contexto técnico privado':'Private technical context'});
+    const prompt=await contextBox.inputValue();
+    const metadata=JSON.parse(prompt.split('--- JSON CONTEXT ---\n')[1]);
+    assert.equal(metadata.project.id,pid);
+    assert.equal(metadata.source_version.id,version);
+    assert.equal(metadata.source_location,source);
+    assert.equal(metadata.repository_state,'missing');
+    assert.equal(metadata.source_review.state,'pending');
+    assert.equal(metadata.independent_recovery.state,'pending');
+    assert.equal(await contextBox.isEditable(),false);
+    assert.ok(!prompt.includes(toolToken));
+    assert.ok(!prompt.includes('synthetic-key'));
+    await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('clipboard denied')}}}));
+    await handoff.getByRole('button',{name:i===0?'Copiar prompt para Claude Code o Codex':'Copy prompt for Claude Code or Codex'}).click();
+    await handoff.getByText(i===0?'Texto seleccionado; cópialo manualmente.':'Text selected; copy it manually.',{exact:true}).waitFor();
+    assert.equal(await contextBox.evaluate(el=>el.selectionEnd-el.selectionStart),prompt.length);
+    const wrongVersion=await page.goto(origin+'/admin/workspace/library/'+pid+'?version='+randomUUID());
+    assert.ok([200,404].includes(wrongVersion.status())); // Next can stream a not-found page with status 200.
+    assert.equal(await page.locator('#source-handoff-heading').count(),0);
     await page.goto(origin+'/admin/workspace/products/'+pid);
     assert.equal(await page.getByRole('link',{name:i===0?'Código fuente':'Source code',exact:true}).getAttribute('href'),source.split('?')[0]);
     await page.goto(origin+BASE+'/repositories');
