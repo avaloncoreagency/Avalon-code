@@ -1,3 +1,5 @@
+import { safePath } from "./policy";
+
 // Minimal ZIP writer (STORE method, no compression) for archives Avalon itself generates — e.g. a Website Designer
 // snapshot — so they enter the library through the SAME validated import pipeline as any uploaded ZIP.
 // Pure function, no I/O. Paths must already be safe (the reader re-validates everything on import).
@@ -18,8 +20,10 @@ export function writeZip(entries: { path: string; bytes: Uint8Array }[]): Uint8A
   let offset = 0;
   // Fixed DOS timestamp (1980-01-01) keeps the archive — and therefore its SHA-256 — deterministic for equal content.
   for (const e of entries) {
-    if (!/^[A-Za-z0-9._/-]{1,255}$/.test(e.path) || e.path.startsWith("/") || e.path.split("/").includes("..")) throw new Error("unsafe_zip_path");
+    const safe = safePath(e.path);
+    if (!safe.ok || safe.path !== e.path) throw new Error("unsafe_zip_path");
     const name = enc.encode(e.path), crc = crc32(e.bytes), size = e.bytes.length;
+    if (new TextDecoder("utf-8", {fatal:true}).decode(name) !== e.path) throw new Error("unsafe_zip_path");
     const local = new Uint8Array(30 + name.length); const lv = new DataView(local.buffer);
     lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true); lv.setUint16(12, 0x21, true); lv.setUint32(14, crc, true); lv.setUint32(18, size, true); lv.setUint32(22, size, true);
