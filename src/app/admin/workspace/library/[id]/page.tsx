@@ -1,3 +1,4 @@
+import { SourceReference } from "@/app/admin/settings/dev-mode/source-reference";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +13,7 @@ import { CATEGORY_LABEL, type Category } from "@/lib/project-bridge/policy";
 import { SERVICES, isService } from "@/lib/os/client-hud";
 import { bridgeMessages, STATE_LABEL } from "@/lib/project-bridge/messages";
 import { vercelConfig } from "@/lib/project-bridge/vercel";
-import { approvePublication, assignClient, deployVersion, refreshDeployment, restoreVersion } from "../actions";
+import { approvePublication, assignClient, deployVersion, refreshDeployment, restoreVersion, recordSourceReview } from "../actions";
 import s from "@/components/library/library.module.css";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,8 @@ export default async function LibraryProject({ params, searchParams }: { params:
   ]);
   const vs = (versions.data ?? []) as Version[];
   const selected = vs.find(v => v.id === param(sp, "version")) ?? vs[0];
+  const review = selected ? await supabase.from("os_source_reviews").select("reviewed_at,reviewed_by,evidence").eq("project_id",id).eq("version_id",selected.id).maybeSingle() : null;
+  const flags = { ok: param(sp,"ok"), error: param(sp,"error") };
   const files = selected ? await supabase.from("os_project_files").select("path,size,sha256,mime").eq("version_id", selected.id).order("path").limit(2000) : null;
   const who = (uid: string | null) => ((owners.data ?? []) as { user_id: string; email: string }[]).find(o => o.user_id === uid)?.email ?? "—";
   const label = (st: string) => (STATE_LABEL[st] ? STATE_LABEL[st][l === "es" ? 0 : 1] : st);
@@ -52,7 +55,25 @@ export default async function LibraryProject({ params, searchParams }: { params:
       <PageHeader eyebrow={`${CATEGORY_LABEL[p.module]?.[l] ?? p.module} · Project Bridge`} title={p.name}
         crumbs={[{ href: isService(p.module) ? `/admin/workspace/${SERVICES[p.module].slug}` : "/admin/dashboard", label: isService(p.module) ? SERVICES[p.module].name : pick(lang,"Mis productos","My products") }]}
         description={selected ? `v${selected.number} · ${selected.framework} · ${selected.file_count} ${pick(lang, "archivos", "files")}` : pick(lang, "Sin versiones importadas todavía.", "No imported versions yet.")} />
-      <Flash lang={lang} ok={param(sp, "ok")} error={param(sp, "error")} />
+      {flags.ok === "source_ref_saved" ? <p role="status">{pick(lang,"Referencia guardada.","Reference saved.")}</p> :
+        flags.error === "source_ref_invalid" ? <p role="alert">{pick(lang,"No se pudo vincular el repositorio. Revisa los datos.","Could not link the repository. Check the details.")}</p> :
+        flags.ok === "source_reviewed" ? <p role="status">{pick(lang,"Revisión de fuente guardada.","Source review saved.")}</p> :
+        flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
+        <Flash lang={lang} ok={flags.ok} error={flags.error} />}
+      <SourceReference db={supabase} lang={lang} projectId={id}/>
+      {selected && <section className={s.panel} aria-labelledby="source-review">
+        <h2 id="source-review">{pick(lang,"Código fuente","Source code")} · v{selected.number}</h2>
+        <p><code>{id}</code> · <code>{selected.id}</code></p>
+        {review?.error ? <p>{pick(lang,"Estado de revisión no disponible.","Review status unavailable.")}</p> : review?.data ?
+          <p>{pick(lang,"Revisión registrada","Review recorded")} · {review.data.reviewed_at} — {review.data.evidence}</p> :
+          <form className={s.form} action={recordSourceReview}>
+            <input type="hidden" name="project_id" value={id}/><input type="hidden" name="version_id" value={selected.id}/>
+            <label>{pick(lang,"Evidencia de compilación, pruebas y recuperación","Build, test and recovery evidence")}
+              <textarea name="evidence" minLength={12} maxLength={2000} required/></label>
+            <label><input type="checkbox" name="confirmed" value="yes" required/> {pick(lang,"Revisé el código editable, su documentación y los recursos autorizados.","I reviewed the editable source, documentation and authorized assets.")}</label>
+            <button className={s.ghost}>{pick(lang,"Verificar archivos y registrar revisión","Verify files and record review")}</button>
+          </form>}
+      </section>}
       <div className={s.wrap}>
         <div className={s.two}>
           <section className={s.panel} aria-labelledby="pv"><h2 id="pv">{pick(lang, "Vista previa", "Preview")}</h2>
@@ -62,7 +83,8 @@ export default async function LibraryProject({ params, searchParams }: { params:
             <section className={s.panel} aria-labelledby="pub"><h2 id="pub">{pick(lang, "Publicación (Vercel, sin GitHub)", "Publishing (Vercel, no GitHub)")}</h2>
               {!vercelReady && <p className={s.muted}>{pick(lang, "Vercel no está conectado para Avalon: falta AVALON_VERCEL_DEPLOY_TOKEN en el servidor. Ver docs/project-bridge/PROJECT_BRIDGE.md.", "Vercel is not connected: AVALON_VERCEL_DEPLOY_TOKEN is missing on the server.")}</p>}
               {selected && selected.deployable !== "static" && <p className={s.muted}>{pick(lang, "Este proyecto necesita compilación (Next.js/React). La publicación queda bloqueada hasta disponer de un entorno de compilación aislado.", "This project needs a build. Publishing is blocked until an isolated build environment exists.")}</p>}
-              {selected && selected.deployable === "static" && <>
+              {selected?.deployable === "static" && !review?.data && <p>{pick(lang,"La publicación requiere revisión de esta versión.","Publishing requires review of this version.")}</p>}
+              {selected?.deployable === "static" && review?.data && <>
                 <form action={deployVersion} className={s.form}>
                   <input type="hidden" name="project_id" value={id} /><input type="hidden" name="version_id" value={selected.id} /><input type="hidden" name="target" value="preview" />
                   <button className={s.primary} disabled={!vercelReady}>{pick(lang, `Crear Preview de v${selected.number}`, `Create Preview of v${selected.number}`)}</button>

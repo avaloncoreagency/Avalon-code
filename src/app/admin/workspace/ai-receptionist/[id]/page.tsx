@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suite } from "@/components/suite/suite";
 import { PageHeader, Flash, Panel, Empty, Badge, DbNotice, param, type SearchParams } from "@/components/os/ui";
@@ -36,7 +37,8 @@ export default async function ReceptionistPage({ params, searchParams }: { param
   return (
     <Suite active="ai-receptionist">
       <PageHeader eyebrow="AI Receptionist" title={project.data?.name ?? "—"} description={project.data?.description || undefined} crumbs={[{ href: BASE, label: "AI Receptionist" }]}
-        actions={project.data ? <a className={s.btnPrimary} href={`${BASE}/${id}/studio`} data-testid="open-studio">{pick(lang, "Abrir editor Nova heredado", "Open legacy Nova editor")}</a> : undefined} />
+        actions={project.data ? <><a className={s.btnPrimary} href={`${BASE}/${id}/studio`} data-testid="open-studio">
+          {pick(lang, "Abrir editor Nova heredado", "Open legacy Nova editor")}</a><Link className={s.btn} href={`/admin/workspace/library/${id}`}>{pick(lang,"Código fuente","Source code")}</Link></> : undefined} />
       <Flash lang={lang} ok={param(query, "ok")} error={param(query, "error")} />
       {project.error ? <DbNotice lang={lang} error={project.error} /> : project.data && (
         <>

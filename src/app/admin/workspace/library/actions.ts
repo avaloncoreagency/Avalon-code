@@ -35,6 +35,34 @@ export async function assignClient(form: FormData) {
   back(`${LIB}/${project}`, { ok: "client_assigned" });
 }
 
+/** The owner supplies editorial evidence. The server checks every stored byte in the exact private version. */
+export async function recordSourceReview(form: FormData) {
+  const { supabase } = await ownerForAction();
+  const project = uuidField(form, "project_id"), version = uuidField(form, "version_id");
+  if (!project || !version) back(LIB, { error: "invalid" });
+  const returnToVersion = (error?: string): never =>
+    back(`${LIB}/${project}`, error ? { version, error } : { version, ok: "source_reviewed" });
+  const evidence = field(form, "evidence").trim();
+  if (field(form, "confirmed") !== "yes" || evidence.length < 12 || evidence.length > 2000) returnToVersion("source_review_required");
+  const [record, files] = await Promise.all([
+    supabase.from("os_project_versions").select("file_count,sealed").eq("id",version).eq("project_id",project).maybeSingle(),
+    supabase.from("os_project_files").select("sha256,size").eq("version_id",version).order("path").limit(2000),
+  ]);
+  if (!record.data?.sealed || files.error || !files.data || record.data.file_count !== files.data.length) return returnToVersion("files_unavailable");
+  const store = supabaseStore(supabase);
+  for (let start = 0; start < files.data.length; start += 8) {
+    const valid = await Promise.all(files.data.slice(start,start+8).map(async file => {
+      const bytes = await store.get("blobs/" + file.sha256);
+      return bytes && bytes.length === Number(file.size) && createHash("sha256").update(bytes).digest("hex") === file.sha256;
+    }));
+    if (!valid.every(Boolean)) returnToVersion("blob_missing");
+  }
+  const result = await supabase.from("os_source_reviews").insert({ project_id:project,version_id:version,evidence });
+  if (result.error && result.error.code !== "23505") returnToVersion("source_review_required");
+  revalidatePath(`${LIB}/${project}`);
+  returnToVersion();
+}
+
 /** Owner approval for a production publication of ONE exact version (single use, 24 h). */
 export async function approvePublication(form: FormData) {
   const { supabase } = await ownerForAction();
@@ -42,7 +70,7 @@ export async function approvePublication(form: FormData) {
   if (!project || !version) back(LIB, { error: "invalid" });
   if (field(form, "confirm") !== "PUBLICAR") back(`${LIB}/${project}`, { error: "confirm_required" });
   const r = await supabase.from("os_project_publish_approvals").insert({ project_id: project, version_id: version, note: field(form, "note").slice(0, 500) });
-  if (r.error) back(`${LIB}/${project}`, { error: "approval_failed" });
+  if (r.error) back(`${LIB}/${project}`, { error: r.error.message.includes("source_review_required") ? "source_review_required" : "approval_failed" });
   back(`${LIB}/${project}`, { ok: "approved" });
 }
 
@@ -71,7 +99,7 @@ export async function deployVersion(form: FormData) {
   }
   const idem = field(form, "idempotency_key").slice(0, 100) || "deploy-" + randomBytes(8).toString("hex");
   const row = await supabase.from("os_project_deployments").insert({ project_id: project, version_id: version, target, vercel_project: vercelProject, approval_id: approval, idempotency_key: idem }).select("id").single();
-  if (row.error || !row.data) back(path, { error: row.error?.code === "0A000" ? "needs_build_not_supported" : row.error?.code === "42501" ? "approval_required" : "deploy_not_registered" });
+  if (row.error || !row.data) back(path, { error: row.error?.message.includes("source_review_required") ? "source_review_required" : row.error?.code === "0A000" ? "needs_build_not_supported" : row.error?.code === "42501" ? "approval_required" : "deploy_not_registered" });
   const depId = row.data.id;
   const fail = async (code: string) => {
     await supabase.from("os_project_deployments").update({ state: code === "first_deployment_is_production" ? "blocked" : "error", error_code: code.slice(0, 200) }).eq("id", depId);
@@ -83,7 +111,7 @@ export async function deployVersion(form: FormData) {
   const payload: { path: string; bytes: Uint8Array }[] = [];
   for (const f of files.data) {
     const bytes = await store.get("blobs/" + f.sha256);
-    if (!bytes) return fail("blob_missing");
+    if (!bytes || createHash("sha256").update(bytes).digest("hex") !== f.sha256) return fail("blob_missing");
     payload.push({ path: f.path, bytes });
   }
   try {

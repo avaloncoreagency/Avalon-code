@@ -144,6 +144,10 @@ test('deployments: never the Avalon OS project; only sealed static versions; pro
     `insert into os_project_deployments(project_id,version_id,target,vercel_project,approval_id,idempotency_key) values($1,$2,$3,$4,$5,$6) returning id`,
     [a.projectId, version, target, vp, approval, 'dep-' + crypto.randomUUID()]);
   await h.fails(`insert into os_project_deployments(project_id,version_id,target,vercel_project,idempotency_key) values($1,$2,'preview','avalon-core-agency','dep-main-01')`, [a.projectId, a.versionId], '23514');
+  const denied = await h.fails(`insert into os_project_deployments(project_id,version_id,target,vercel_project,idempotency_key) values($1,$2,'preview','avalon-client-sitio-importado','dep-no-review')`, [a.projectId,a.versionId], '23514');
+  assert.match(denied.message, /source_review_required/);
+  await h.fails('insert into os_project_publish_approvals(project_id,version_id) values($1,$2)', [a.projectId,a.versionId], '23514');
+  await h.q('insert into os_source_reviews(project_id,version_id,evidence) values($1,$2,$3)', [a.projectId,a.versionId,'Synthetic editable source and recovery reviewed']);
   const [{ id }] = await dep('avalon-client-sitio-importado');
   await h.fails(`update os_project_deployments set state='ready' where id=$1`, [id], '23514');
   await h.q(`update os_project_deployments set state='building', deployment_id='dpl_abc12345' where id=$1`, [id]);
@@ -158,6 +162,7 @@ test('deployments: never the Avalon OS project; only sealed static versions; pro
   await h.fails(`insert into os_project_deployments(project_id,version_id,target,vercel_project,approval_id,idempotency_key) values($1,$2,'production','avalon-client-sitio-importado',$3,'dep-prod-02')`, [a.projectId, a.versionId, appr], '42501');
   // Dynamic projects are blocked until an isolated build environment exists.
   const n = await importVersion(h, MIGUEL, { project: a.projectId, deployable: 'needs_build' });
+  await h.q('insert into os_source_reviews(project_id,version_id,evidence) values($1,$2,$3)', [a.projectId,n.versionId,'Synthetic editable source and recovery reviewed']);
   await h.fails(`insert into os_project_deployments(project_id,version_id,target,vercel_project,idempotency_key) values($1,$2,'preview','avalon-client-sitio-importado','dep-next-01')`, [a.projectId, n.versionId], '0A000');
   const ev = (await h.q(`select action from os_project_events where action in ('deploy_requested','deploy_state','publish_approved')`)).map(x => x.action);
   assert.ok(ev.filter(x => x === 'deploy_requested').length === 2 && ev.includes('publish_approved') && ev.includes('deploy_state'), ev.join());
@@ -238,4 +243,41 @@ test('API tokens: hashed and scoped; a token only opens an inbox import; revoked
   await h.as('anon');
   await h.fails(`select os_bridge_api_open_import($1,'website','x','x.zip','api','tool-run-0003')`, [hash], '28000');
   await h.fails(`select os_bridge_api_import_status($1,$2)`, [hash, opened.import_id], '28000');
+});
+
+test('Dev Mode: two owners share the catalog, with typed links and evidence gates; non-owners see no metadata', async t => {
+  const h = await setup(); t.after(() => h.db.close());
+  await h.as('authenticated', MIGUEL);
+  const repo = (await h.one("insert into os_dev_catalog(kind,name,repository_slug,ownership) values('repository','Fixture','example/fixture','external') returning id")).id;
+  const power = (await h.one("insert into os_dev_catalog(kind,name,category) values('superpower','Fixture Builder','builder') returning id")).id;
+  const skill = (await h.one("insert into os_dev_catalog(kind,name) values('skill','Fixture test') returning id")).id;
+  await h.fails("insert into os_dev_catalog(kind,name,repository_slug,ownership) values('repository','Duplicate','example/fixture','external')", [], '23505');
+  await h.fails("update os_dev_catalog set state='active' where id=$1", [power], '23514');
+  await h.fails("update os_dev_catalog set state='approved' where id=$1", [repo], '23514');
+  await h.fails("insert into os_dev_catalog_links(from_id,from_kind,to_id,to_kind) values($1,'superpower',$2,'repository')", [power,skill], '23503');
+  await h.q("insert into os_dev_catalog_links(from_id,from_kind,to_id,to_kind) values($1,'superpower',$2,'skill'),($2,'skill',$3,'repository')", [power,skill,repo]);
+  const a = await importVersion(h);
+  const b = await importVersion(h);
+  await h.as('authenticated', SAMUEL);
+  const review = "insert into os_source_reviews(project_id,version_id,evidence) values($1,$2,'Synthetic recovery verified')";
+  await h.fails(review,[a.projectId,b.versionId],'42501');
+  await h.q(review,[a.projectId,a.versionId]);
+  assert.ok((await h.one('select reviewed_at from os_latest_project_sources where project_id=$1',[a.projectId])).reviewed_at);
+  assert.equal((await h.one('select reviewed_at from os_latest_project_sources where project_id=$1',[b.projectId])).reviewed_at,null);
+  const reference = `insert into os_project_source_refs(project_id,repository_id,visibility,branch,commit_sha,source_path)
+    values($1,$2,'private','main',$3,'src')`;
+  await h.fails(reference,[a.projectId,skill,'a'.repeat(40)],'23503');
+  await h.q(reference,[a.projectId,repo,'a'.repeat(40)]);
+  await h.fails('update os_project_source_refs set project_id=$2 where project_id=$1',[a.projectId,b.projectId],'23514');
+  assert.equal((await h.one('select repository_id from os_project_source_refs where project_id=$1',[a.projectId])).repository_id,repo);
+  assert.equal((await h.one("update os_dev_catalog set state='approved',version_ref='v1',license='MIT',evidence='Synthetic review recorded' where id=$1 returning updated_by",[repo])).updated_by,SAMUEL);
+  await h.as('authenticated', STRANGER);
+  assert.deepEqual(await h.q('select * from os_dev_catalog'),[]);
+  assert.deepEqual(await h.q('select * from os_dev_catalog_links'),[]);
+  assert.deepEqual(await h.q('select * from os_latest_project_sources'),[]);
+  assert.deepEqual(await h.q('select * from os_project_source_refs'),[]);
+  await h.fails(review,[b.projectId,b.versionId],'42501');
+  await h.fails("insert into os_dev_catalog(kind,name) values('skill','Forbidden')",[],'42501');
+  await h.as('anon');
+  await h.fails('select * from os_dev_catalog',[],'42501');
 });

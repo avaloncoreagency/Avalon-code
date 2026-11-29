@@ -37,7 +37,7 @@ export default async function WebsiteProjectPage({ params, searchParams }: { par
         actions={project.data ? <div className={s.actions}>
           <Link className={s.btnPrimary} href={`${BASE}/${id}/studio`} data-testid="open-studio">{pick(lang, "Abrir editor visual (Nova)", "Open visual editor (Nova)")}</Link>
           <form action={saveWebsiteToLibrary}><input type="hidden" name="projectId" value={id} /><button className={s.btn} type="submit" data-testid="save-to-library">{pick(lang, "Guardar versión en Biblioteca", "Save version to Library")}</button></form>
-          <Link className={s.btnGhost} href={`/admin/workspace/library/${id}`} data-testid="open-library">{pick(lang, "Versiones y publicación", "Versions & publishing")}</Link>
+          <Link className={s.btnGhost} href={`/admin/workspace/library/${id}`} data-testid="open-library">{pick(lang, "Código fuente y versiones", "Source code & versions")}</Link>
         </div> : undefined} />
       <Flash lang={lang} ok={param(query, "ok")} error={param(query, "error")} />
       {project.error ? <DbNotice lang={lang} error={project.error} /> : project.data && (

@@ -8,6 +8,8 @@ on:
       - 'src/components/library/**'
       - 'supabase/migrations/**'
       - 'tests/project-bridge*'
+      - 'src/app/admin/settings/dev-mode/**'
+      - 'src/lib/dev-mode/**'
       - 'tests/support/zip-builder.cjs'
       - '.github/workflows/project-bridge.yml'
   workflow_dispatch:
@@ -38,3 +40,15 @@ jobs:
         run: node --test tests/project-bridge-preview.browser.cjs
         env:
           NODE_PATH: ./tests/qa/node_modules
+      - run: npm run build
+      - name: Owner-only Dev Mode and catalog persistence in Chromium
+        run: node --test tests/project-bridge-dev-mode.browser.cjs
+        env:
+          NODE_PATH: ./tests/qa/node_modules
+          EVIDENCE_DIR: evidence/dev-mode
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: dev-mode-browser
+          path: evidence/dev-mode/
+          if-no-files-found: ignore

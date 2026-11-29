@@ -229,3 +229,7 @@ Las versiones protegen contra cambios, no contra perder la base de datos o el bu
 - **Managers (HQ):** lectura de importaciones y despliegues desde HQ (pendiente).
 - **Antivirus de contenido.**
 - **Safari real en iPhone.**
+
+## SOURCE-OWNERSHIP-001
+
+Before final technical delivery, record recoverable editable source against the canonical product and exact version, with build, test and private recovery evidence. Apply the source ownership and acquisition procedures in [Developer Mode](/docs/dev-mode/EVOLUTION.md).

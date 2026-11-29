@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Icon } from "@/components/suite/icons";
+import { DEV_MODE } from "@/lib/dev-mode/registry";
 import { Suite } from "@/components/suite/suite";
 import { PageHeader, Panel, Badge } from "@/components/os/ui";
 import { LanguageSwitch } from "@/components/suite/language-switch";
@@ -24,7 +27,6 @@ export default async function SettingsPage() {
   ];
   const flags = [
     { label: pick(lang, "Acceso con contraseña", "Password sign-in"), on: true },
-    { label: "Google OAuth (APP_ORIGIN)", on: Boolean(process.env.APP_ORIGIN) },
     { label: pick(lang, "Firma de enlaces de invitación/recuperación", "Invitation/recovery link signing"), on: (process.env.AUTH_FLOW_SECRET ?? "").length >= 32 },
   ];
   const tone = (state: string | null) => (state === null ? "ok" : state === "schema_pending" ? "warn" : "danger");
@@ -71,6 +73,10 @@ export default async function SettingsPage() {
           </Panel>
         </div>
       </div>
+      <Panel title="Developer Mode" id="developer-mode">
+        <p className={s.meta}>{pick(lang,"Herramientas de ingeniería para propietarios.","Engineering tools for owners.")}</p>
+        <Link className={s.button} href={DEV_MODE}><Icon name="blueprint"/> {pick(lang,"Abrir Dev Mode","Open Dev Mode")}</Link>
+      </Panel>
     </Suite>
   );
 }
