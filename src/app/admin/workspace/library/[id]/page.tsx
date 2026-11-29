@@ -1,4 +1,6 @@
 import { RecoveryRecord } from "@/app/admin/settings/dev-mode/recovery-record";
+import { SourceHandoffPanel } from "@/app/admin/settings/dev-mode/source-handoff-panel";
+import { ownerName } from "@/components/sales/ui";
 import { SourceReference } from "@/app/admin/settings/dev-mode/source-reference";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import Link from "next/link";
@@ -40,11 +42,14 @@ export default async function LibraryProject({ params, searchParams }: { params:
     supabase.from("os_project_publish_approvals").select("version_id,expires_at,used_at").eq("project_id", id).is("used_at", null),
   ]);
   const vs = (versions.data ?? []) as Version[];
-  const selected = vs.find(v => v.id === param(sp, "version")) ?? vs[0];
+  const requestedVersion = param(sp, "version");
+  const selected = requestedVersion ? vs.find(v => v.id === requestedVersion) : vs[0];
+  // Never silently substitute another version when an agent follows a pinned source link.
+  if (requestedVersion && !selected) notFound();
   const review = selected ? await supabase.from("os_source_reviews").select("reviewed_at,reviewed_by,evidence").eq("project_id",id).eq("version_id",selected.id).maybeSingle() : null;
   const flags = { ok: param(sp,"ok"), error: param(sp,"error") };
   const files = selected ? await supabase.from("os_project_files").select("path,size,sha256,mime").eq("version_id", selected.id).order("path").limit(2000) : null;
-  const who = (uid: string | null) => ((owners.data ?? []) as { user_id: string; email: string }[]).find(o => o.user_id === uid)?.email ?? "—";
+  const who = (uid: string | null) => ownerName(owners.data ?? [],uid);
   const label = (st: string) => (STATE_LABEL[st] ? STATE_LABEL[st][l === "es" ? 0 : 1] : st);
   const vercelReady = !!vercelConfig();
   const approved = new Set(((approvals.data ?? []) as { version_id: string; expires_at: string }[]).filter(a => a.expires_at > new Date().toISOString()).map(a => a.version_id));
@@ -64,6 +69,8 @@ export default async function LibraryProject({ params, searchParams }: { params:
         flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
         <Flash lang={lang} ok={flags.ok} error={flags.error} />}
       <SourceReference db={supabase} lang={lang} projectId={id}/>
+      <SourceHandoffPanel db={supabase} lang={l} project={p} version={selected ?? null} versionUnavailable={!!versions.error}
+        review={{state:versions.error?"unavailable":!selected?"no_version":review?.error?"unavailable":review?.data?"recorded":"pending",recorded_at:review?.data?.reviewed_at ?? null}}/>
       {selected && <RecoveryRecord db={supabase} lang={lang} project={id} version={selected.id}/>}
       {selected && <section className={s.panel} aria-labelledby="source-review">
         <h2 id="source-review">{pick(lang,"Código fuente","Source code")} · v{selected.number}</h2>
