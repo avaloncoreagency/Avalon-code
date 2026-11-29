@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { randomUUID,createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:http');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -33,7 +34,17 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
   }
   await db.exec(`set request.jwt.claim.sub='${owners[0]}'; set role authenticated;`);
   const pid = (await db.query("insert into os_projects(module,name) values('website','Proyecto fuente QA') returning id")).rows[0].id;
-  await db.exec('reset role');
+  const importId = randomUUID(), toolToken = 'avb_'+ 'G'.repeat(32);
+  const digest = createHash('sha256').update(toolToken).digest('hex');
+  await db.query("insert into os_project_imports(id,category,original_name,source_tool,archive_path,idempotency_key) values($1,'website','qa.zip','manual',$2,'test-source-reference')",[importId,`incoming/${owners[0]}/${importId}.zip`]);
+  const version = (await db.query(`insert into os_project_versions(project_id,number,kind,import_id,source_tool,framework,entry_path,deployable,file_count,total_bytes,content_digest)
+    values($1,1,'import',$2,'manual','static','index.html','static',1,1,$3) returning id`,[pid,importId,'d'.repeat(64)])).rows[0].id;
+  await db.query("insert into os_project_files(version_id,path,sha256,size,mime) values($1,'index.html',$2,1,'text/html')",[version,'f'.repeat(64)]);
+  await db.query("update os_project_versions set sealed=true where id=$1",[version]);
+  await db.exec(`set request.jwt.claims='{"aal":"aal2"}'`);
+  await db.query(`insert into os_project_api_tokens(name,token_sha256,prefix,scopes,expires_at,source_project_id,source_version_id)
+    values('QA reader',$1,'avb_GGGG',array['source:reference'],now()+interval '1 day',$2,$3)`,[digest,pid,version]);
+  await db.exec('reset role; reset request.jwt.claims');
   const bridge = await startBridge(db,{users});
   t.after(() => bridge.close());
   const reservation = createServer();
@@ -58,6 +69,16 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     assert.equal(response.status,307);
     assert.match(response.headers.get('location'), /\/admin\/login/);
   }
+  const route = origin+`/api/project-bridge/v1/source/${pid}/${version}`;
+  assert.equal((await fetch(route)).status,401);
+  const allowed = await fetch(route,{headers:{authorization:'Bearer '+toolToken}});
+  assert.equal(allowed.status,200);
+  assert.match(allowed.headers.get('cache-control'), /no-store/);
+  const reference = await allowed.json();
+  assert.equal(reference.project_id,pid);
+  assert.equal(reference.version_id,version);
+  assert.equal((await fetch(route,{headers:{authorization:'Bearer '+toolToken}})).status,429);
+  assert.equal((await fetch(route,{method:'POST',headers:{authorization:'Bearer '+toolToken}})).status,401);
   const browser = await chromium.launch();
   t.after(() => browser.close());
   for (const [i,id] of owners.entries()) {
@@ -71,9 +92,9 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     for (const label of ['Dev Bridge','Project Bridge','Creative Bridge']) await page.getByRole('heading',{name:label,exact:true}).waitFor();
     await page.goto(origin+BASE+'/source?q=Proyecto');
     const source = await page.getByRole('link',{name:i===0?'Archivos, versiones y respaldo':'Files, versions and backup'}).getAttribute('href');
-    assert.equal(source,'/admin/workspace/library/'+pid);
+    assert.equal(source,'/admin/workspace/library/'+pid+'?version='+version);
     await page.goto(origin+'/admin/workspace/products/'+pid);
-    assert.equal(await page.getByRole('link',{name:i===0?'Código fuente':'Source code',exact:true}).getAttribute('href'),source);
+    assert.equal(await page.getByRole('link',{name:i===0?'Código fuente':'Source code',exact:true}).getAttribute('href'),source.split('?')[0]);
     await page.goto(origin+BASE+'/repositories');
     if (i===0) {
       await page.getByText('Registrar repositorio',{exact:true}).click();

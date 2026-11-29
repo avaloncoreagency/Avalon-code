@@ -30,6 +30,8 @@ export async function updateSession(request: NextRequest) {
   // Dev Bridge 3.0 agent ingestion: no cookie session either. The route accepts only `Bearer avd_…`, caps the body,
   // and calls one reviewed definer RPC that checks the per-agent token hash, expiry/revocation, rate and ownership.
   if (path === "/api/dev-bridge/v1/events" && request.method === "POST") return finish(response);
+  // Project Bridge reference reads accept one exclusive bearer scope, bounded to two UUIDs.
+  if (request.method === "GET" && /^\/api\/project-bridge\/v1\/source\/[a-f0-9-]{36}\/[a-f0-9-]{36}$/i.test(path)) return finish(response);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   let owner: OwnerState = { state: "none" };

@@ -85,9 +85,11 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
             {d.state === "ready" && d.url && https(d.url) && <> · <a href={https(d.url)!} rel="noreferrer" target="_blank">{t("Abrir","Open")}</a></>}</li>)}</ul>}
       </article></div>;
   } else if (section === "recovery") {
+    const recovery = await supabase.from("os_source_recoveries").select("project_id,version_id,recorded_at").order("recorded_at",{ascending:false}).limit(1).maybeSingle();
     content = <section className={s.card}><h3>{t("Accesos y respaldo","Access and backup")}</h3>
       <p>{t("Exporta la versión exacta, guarda el ZIP en almacenamiento privado y verifica una reimportación aislada. El historial de versiones no reemplaza ese respaldo.","Export the exact version, store the ZIP privately and verify an isolated re-import. Version history does not replace that backup.")}</p>
-      <p>{t("Último respaldo independiente","Latest independent backup")} · N/D</p>
+      <p>{t("Verificar un ZIP localmente","Verify a ZIP locally")} · <code>node scripts/project-bridge/verify-export.cjs &lt;ZIP&gt; [SHA-256]</code></p>
+      <p>{t("Última recuperación registrada","Latest recorded recovery")} · {recovery.error ? "N/D" : recovery.data ? <Link href={sourceHref(recovery.data.project_id)+"?version="+recovery.data.version_id}>{recovery.data.recorded_at}</Link> : t("Sin registro","No record")}</p>
       <div className={s.nav}>{link("/admin/security",t("Seguridad y MFA","Security and MFA"))}{link(`${LIBRARY}/tokens`,t("Tokens del bridge","Bridge tokens"))}{link(`${DEV_MODE}/source`,t("Recuperar código fuente","Recover source code"))}</div>
     </section>;
   } else {
@@ -97,18 +99,27 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
 }
 
 async function Activity({lang,db}:{lang:Lang;db:Awaited<ReturnType<typeof requireOwner>>["supabase"]}) {
-  const [events,owners,reviews] = await Promise.all([
+  const [events,owners,reviews,audit] = await Promise.all([
     db.from("os_project_events").select("id,project_id,action,actor,created_at").order("id",{ascending:false}).limit(30),
     loadOwnerDirectory(db),
     db.from("os_source_reviews").select("project_id,version_id,reviewed_at,reviewed_by").order("reviewed_at",{ascending:false}).limit(30),
+    db.from("os_audit").select("id,project_id,table_name,operation,actor_id,created_at").in("table_name",["os_dev_catalog","os_source_recoveries","os_project_api_tokens"]).order("created_at",{ascending:false}).limit(30),
   ]);
   const rows = [
     ...(events.data ?? []).map(e => ({ id: String(e.id), project:e.project_id, label:e.action, actor:e.actor, at:e.created_at })),
+    ...(audit.data ?? []).map(row => ({
+      id:"audit-"+row.id,project:row.project_id,actor:row.actor_id,at:row.created_at,
+      label:row.table_name === "os_dev_catalog"
+        ? pick(lang,"Cambio en catálogo","Catalog change")
+        : row.table_name === "os_source_recoveries"
+          ? pick(lang,"Evidencia de recuperación","Recovery evidence")
+          : pick(lang,"Lectura delegada de referencia","Delegated reference read"),
+    })),
     ...(reviews.data ?? []).map(r => ({ id:r.version_id, project:r.project_id, label:pick(lang,"Revisión de código fuente","Source review"), actor:r.reviewed_by, at:r.reviewed_at })),
   ].sort((a,b) => b.at.localeCompare(a.at)).slice(0,40);
   return <section className={s.card}>
-    {(events.error || reviews.error) && <p role="status">{pick(lang,...UNKNOWN)}</p>}
-    {!rows.length && !events.error && !reviews.error && <p>{pick(lang,"Sin actividad registrada.","No activity recorded.")}</p>}
+    {(events.error || reviews.error || audit.error) && <p role="status">{pick(lang,...UNKNOWN)}</p>}
+    {!rows.length && !events.error && !reviews.error && !audit.error && <p>{pick(lang,"Sin actividad registrada.","No activity recorded.")}</p>}
     <ul>{rows.map(e => <li key={e.id}>{e.at} · {ownerName(owners.data ?? [],e.actor)} · {e.label}{e.project && <> · <Link href={sourceHref(e.project)}>{pick(lang,"Ver proyecto","View project")}</Link></>}</li>)}</ul>
   </section>;
 }

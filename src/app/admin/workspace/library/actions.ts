@@ -151,23 +151,33 @@ export async function refreshDeployment(form: FormData) {
 export async function createApiToken(form: FormData) {
   const { supabase, user } = await ownerForAction();
   const name = field(form, "name").trim().slice(0, 80);
-  const days = Math.min(90, Math.max(1, Number(field(form, "days")) || 30));
+  const profile = field(form,"scope");
+  const source = profile === "source_reference";
+  const days = Math.min(source ? 7 : 90, Math.max(1, Number(field(form, "days")) || (source ? 1 : 30)));
+  const project = uuidField(form,"project"), version = uuidField(form,"version");
+  if (source && (!project || !version)) back(`${LIB}/tokens`, {error:"invalid"});
+  if (source) {
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error || assurance.data?.currentLevel !== "aal2")
+      back(`${LIB}/tokens`, {project:project!,version:version!,error:"source_mfa_required"});
+  }
   // Fixed profiles only (least privilege); the database re-checks the allowed scope set.
   const PROFILES: Record<string, string[]> = {
     create: ["import:create", "import:read"], read: ["import:read"],
     code_agent: ["code:deliver", "code:pull"], code_integrator: ["code:integrate", "code:pull"], code_pull: ["code:pull"],
   };
-  const scopes = PROFILES[field(form, "scope")] ?? PROFILES.create;
+  const scopes = source ? ["source:reference"] : Object.hasOwn(PROFILES,profile) ? PROFILES[profile] : PROFILES.create;
   if (!name) back(`${LIB}/tokens`, { error: "name_required" });
   const token = "avb_" + randomBytes(24).toString("base64url");
   const r = await supabase.from("os_project_api_tokens").insert({
     name, token_sha256: createHash("sha256").update(token).digest("hex"), prefix: token.slice(0, 8), scopes,
     expires_at: new Date(Date.now() + days * 86400e3).toISOString(), created_by: user.id,
+    ...(source ? {source_project_id:project,source_version_id:version} : {}),
   });
   if (r.error) back(`${LIB}/tokens`, { error: "token_failed" });
   const { cookies } = await import("next/headers");
   (await cookies()).set("avalon_bridge_new_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: `${LIB}/tokens`, maxAge: 120 });
-  back(`${LIB}/tokens`, { ok: "token_created" });
+  back(`${LIB}/tokens`, source ? {ok:"token_created",project:project!,version:version!} : {ok:"token_created"});
 }
 
 export async function revokeApiToken(form: FormData) {
@@ -191,3 +201,19 @@ export async function reviewCodeDelivery(form: FormData) {
   back(`${LIB}/code`, { ok: decision === "approved" ? "delivery_approved" : "delivery_rejected" });
 }
 
+
+export async function recordSourceRecovery(form: FormData) {
+  const { supabase } = await ownerForAction();
+  const project = uuidField(form,"project_id"), version = uuidField(form,"version_id");
+  if (!project || !version) back(LIB,{error:"invalid"});
+  const archive = field(form,"archive_sha256").trim().toLowerCase();
+  const label = field(form,"backup_label").trim(), evidence = field(form,"evidence").trim();
+  const path = `${LIB}/${project}`;
+  if (field(form,"restored") !== "yes" || !/^[a-f0-9]{64}$/.test(archive) ||
+      label.length < 4 || label.length > 160 || evidence.length < 12 || evidence.length > 2000)
+    back(path,{version,error:"recovery_invalid"});
+  const r = await supabase.from("os_source_recoveries").insert({
+    project_id:project,version_id:version,archive_sha256:archive,backup_label:label,evidence,
+  });
+  back(path,r.error ? {version,error:"recovery_invalid"} : {version,ok:"recovery_recorded"});
+}

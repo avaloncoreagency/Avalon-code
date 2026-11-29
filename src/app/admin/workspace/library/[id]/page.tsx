@@ -1,3 +1,4 @@
+import { RecoveryRecord } from "@/app/admin/settings/dev-mode/recovery-record";
 import { SourceReference } from "@/app/admin/settings/dev-mode/source-reference";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import Link from "next/link";
@@ -55,12 +56,15 @@ export default async function LibraryProject({ params, searchParams }: { params:
       <PageHeader eyebrow={`${CATEGORY_LABEL[p.module]?.[l] ?? p.module} · Project Bridge`} title={p.name}
         crumbs={[{ href: isService(p.module) ? `/admin/workspace/${SERVICES[p.module].slug}` : "/admin/dashboard", label: isService(p.module) ? SERVICES[p.module].name : pick(lang,"Mis productos","My products") }]}
         description={selected ? `v${selected.number} · ${selected.framework} · ${selected.file_count} ${pick(lang, "archivos", "files")}` : pick(lang, "Sin versiones importadas todavía.", "No imported versions yet.")} />
-      {flags.ok === "source_ref_saved" ? <p role="status">{pick(lang,"Referencia guardada.","Reference saved.")}</p> :
+      {flags.ok === "recovery_recorded" ? <p role="status">{pick(lang,"Evidencia de recuperación guardada.","Recovery evidence saved.")}</p> :
+        flags.error === "recovery_invalid" ? <p role="alert">{pick(lang,"No se guardó la evidencia. Revisa los datos y si existe un registro previo.","Evidence was not saved. Check the details and any existing record.")}</p> :
+        flags.ok === "source_ref_saved" ? <p role="status">{pick(lang,"Referencia guardada.","Reference saved.")}</p> :
         flags.error === "source_ref_invalid" ? <p role="alert">{pick(lang,"No se pudo vincular el repositorio. Revisa los datos.","Could not link the repository. Check the details.")}</p> :
         flags.ok === "source_reviewed" ? <p role="status">{pick(lang,"Revisión de fuente guardada.","Source review saved.")}</p> :
         flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
         <Flash lang={lang} ok={flags.ok} error={flags.error} />}
       <SourceReference db={supabase} lang={lang} projectId={id}/>
+      {selected && <RecoveryRecord db={supabase} lang={lang} project={id} version={selected.id}/>}
       {selected && <section className={s.panel} aria-labelledby="source-review">
         <h2 id="source-review">{pick(lang,"Código fuente","Source code")} · v{selected.number}</h2>
         <p><code>{id}</code> · <code>{selected.id}</code></p>

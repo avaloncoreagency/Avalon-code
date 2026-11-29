@@ -18,6 +18,7 @@ const PUBLIC_ALLOWLIST = {
   crm_growth_funnel_view: "returns only a published funnel's public fields",
   crm_ai_public_control: "returns only the global AI on/off flag",
   os_bridge_api_open_import: "Project Bridge API; requires hashed per-project token",
+  os_bridge_api_source_reference: "sealed reference metadata, exclusive bearer scope pinned to one project and version, expires, revokes and audits",
   os_bridge_api_import_status: "Project Bridge API; requires hashed per-project token",
   dev_bridge_agent_event: "Dev Bridge 3.0 agent ingestion; requires the hashed per-agent avd_ token, own sessions only, idempotent, rate-limited",
 };

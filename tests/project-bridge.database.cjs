@@ -281,3 +281,46 @@ test('Dev Mode: two owners share the catalog, with typed links and evidence gate
   await h.as('anon');
   await h.fails('select * from os_dev_catalog',[],'42501');
 });
+
+test('source handoff is limited to a sealed project/version pair, requires AAL2 to issue, expires and revokes', async t => {
+  const h = await setup(); t.after(() => h.db.close());
+  await h.as('authenticated', MIGUEL);
+  const a = await importVersion(h);
+  const next = await importVersion(h, MIGUEL, {project:a.projectId});
+  const b = await importVersion(h);
+  const secretHash = sha('source-test');
+  const create = `insert into os_project_api_tokens(name,token_sha256,prefix,scopes,expires_at,source_project_id,source_version_id)
+    values('Authorized QA',$1,'avb_qa01',array['source:reference'],now()+interval '1 day',$2,$3) returning id`;
+  await h.fails(create,[secretHash,a.projectId,a.versionId],'42501');
+  await h.db.exec(`set request.jwt.claims='{"aal":"aal2"}'`);
+  await h.fails(create,[secretHash,a.projectId,b.versionId],'42501');
+  await h.fails(create.replace("array['source:reference']","array['source:reference','import:create']"),[secretHash,a.projectId,a.versionId],'23514');
+  const {id} = await h.one(create,[secretHash,a.projectId,a.versionId]);
+  const expiring = sha('expiring-source-fixture');
+  await h.q(create.replace("now()+interval '1 day'","clock_timestamp()+interval '0.01 second'"),[expiring,a.projectId,a.versionId]);
+  await h.q('select pg_sleep(0.03)');
+  await h.fails('select token_sha256 from os_project_api_tokens where id=$1',[id],'42501');
+  const recovery = "insert into os_source_recoveries(project_id,version_id,archive_sha256,backup_label,evidence) values($1,$2,$3,'private QA fixture','Recovery checked in isolation')";
+  await h.fails(recovery,[a.projectId,b.versionId,sha('export')],'42501');
+  await h.q(recovery,[a.projectId,a.versionId,sha('export')]);
+  await h.as('anon');
+  const call = 'select os_bridge_api_source_reference($1,$2,$3) r';
+  await h.fails(call,[sha('wrong'),a.projectId,a.versionId],'28000');
+  await h.fails(call,[expiring,a.projectId,a.versionId],'28000');
+  await h.fails(call,[secretHash,b.projectId,b.versionId],'28000');
+  await h.fails(call,[secretHash,a.projectId,next.versionId],'28000');
+  await h.fails('select * from os_source_recoveries',[],'42501');
+  const response = (await h.one(call,[secretHash,a.projectId,a.versionId])).r;
+  assert.equal(response.project_id,a.projectId);
+  assert.equal(response.version_id,a.versionId);
+  assert.ok(response.recovery_recorded_at);
+  assert.equal(response.repository,null);
+  assert.doesNotMatch(JSON.stringify(response), /archive_sha256|private QA|token_sha256|asset|blob/);
+  await h.fails(call,[secretHash,a.projectId,a.versionId],'54000');
+  await h.fails('select os_bridge_api_import_status($1,$2,false)',[secretHash,a.importId],'28000');
+  await h.as('authenticated', SAMUEL);
+  await h.q('update os_project_api_tokens set revoked_at=now() where id=$1',[id]);
+  assert.equal((await h.one("select count(*)::int n from os_audit where project_id=$1 and summary='Source handoff read by delegated token'",[a.projectId])).n,1);
+  await h.as('anon');
+  await h.fails(call,[secretHash,a.projectId,a.versionId],'28000');
+});
