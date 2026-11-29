@@ -1,6 +1,6 @@
 import { RecoveryRecord } from "@/app/admin/settings/dev-mode/recovery-record";
 import { SourceHandoffPanel } from "@/app/admin/settings/dev-mode/source-handoff-panel";
-import { ownerName } from "@/components/sales/ui";
+import { directoryDisplayName } from "@/lib/identity/owners";
 import { SourceReference } from "@/app/admin/settings/dev-mode/source-reference";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import Link from "next/link";
@@ -49,7 +49,7 @@ export default async function LibraryProject({ params, searchParams }: { params:
   const review = selected ? await supabase.from("os_source_reviews").select("reviewed_at,reviewed_by,evidence").eq("project_id",id).eq("version_id",selected.id).maybeSingle() : null;
   const flags = { ok: param(sp,"ok"), error: param(sp,"error") };
   const files = selected ? await supabase.from("os_project_files").select("path,size,sha256,mime").eq("version_id", selected.id).order("path").limit(2000) : null;
-  const who = (uid: string | null) => ownerName(owners.data ?? [],uid);
+  const who = (uid: string | null) => directoryDisplayName(owners.data ?? [],uid);
   const label = (st: string) => (STATE_LABEL[st] ? STATE_LABEL[st][l === "es" ? 0 : 1] : st);
   const vercelReady = !!vercelConfig();
   const approved = new Set(((approvals.data ?? []) as { version_id: string; expires_at: string }[]).filter(a => a.expires_at > new Date().toISOString()).map(a => a.version_id));
