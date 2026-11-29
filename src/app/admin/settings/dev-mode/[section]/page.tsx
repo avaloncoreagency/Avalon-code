@@ -27,7 +27,7 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
   const link = (href:string,label:string) => <Link className={s.link} href={href}>{label}</Link>;
   let content;
   if (section === "bridges") {
-    content = <div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p>{link(href,t("Abrir bridge","Open bridge"))}</article>)}</div>;
+    content = <div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p><div className={s.nav}>{link(href,t("Abrir bridge","Open bridge"))}{name === "Dev Bridge" && link("/admin/dev-bridge/ledger",t("Registro de desarrollo","Development ledger"))}</div></article>)}</div>;
   } else if (section === "source") {
     const q = typeof query.q === "string" ? query.q.trim().slice(0,100) : "";
     const client = typeof query.client === "string" && isUuid(query.client) ? query.client : "";

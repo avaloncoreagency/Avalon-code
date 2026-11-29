@@ -937,6 +937,7 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
     for (const route of ['/admin/workspace/crm/sales', '/admin/workspace/crm/clients/' + clientId, '/admin/workspace/crm/calendar?date=2026-11-22']) {
       await matrix.goto(origin + route);
       const primary = matrix.getByRole('navigation', { name: 'CRM primary sections' }).first();
+      assert.equal(await matrix.locator('nav[aria-label="Secondary CRM tools"] a[href="/admin/dev-bridge/ledger"]').count(),0,'Development ledger belongs in Dev Mode, not CRM tools');
       for (const name of ['Leads Pipeline', 'Sales', 'Clients 360°', 'Calendar', 'Tasks']) {
         const link = primary.getByRole('link', { name, exact: true });
         assert.ok(await link.isVisible(), name + ' visible at ' + width);
