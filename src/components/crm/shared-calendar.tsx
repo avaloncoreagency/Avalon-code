@@ -17,6 +17,7 @@ import { AVALON_TIME_ZONE } from "@/lib/i18n";
 import { calendarDayLabel, calendarMonthLabel } from "./calendar-labels";
 import { calendarInput, calendarInstant } from "./calendar-time";
 import { useDialogFocus } from "./use-dialog-focus";
+import { lockPageScroll } from "@/lib/ui/page-scroll-lock";
 
 type Client = { id: string; legal_name: string };
 type Lead = { id: string; company: string };
@@ -84,7 +85,11 @@ export function SharedCalendar({ events, banners, owners, clients, leads, userId
   const [modalError, setModalError] = useState("");
   const t = (es: string, en: string) => lang === "es" ? es : en;
 
-  const dialogRef = useDialogFocus(Boolean(draft || bannerDraft));
+  const modalOpen = Boolean(draft || bannerDraft);
+  const dialogRef = useDialogFocus(modalOpen);
+  useEffect(() => {
+    if (modalOpen) return lockPageScroll();
+  }, [modalOpen]);
   useEffect(() => {
     if (isCalendarDay(initialDate)) { setDate(initialDate); setSelected(initialDate); }
     setView(initialView);

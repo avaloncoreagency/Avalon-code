@@ -97,8 +97,8 @@ img.avatar { background: var(--navy); }
 .feed small { font-size: 11px; color: var(--muted); }
 
 /* Drawer ------------------------------------------------------------------------------- */
-.scrim { position: fixed; inset: 0; z-index: 1300; display: flex; justify-content: flex-end; background: rgba(5, 8, 14, 0.62); animation: fade 0.25s var(--ease); }
-.drawer { width: min(540px, 100%); height: 100%; overflow: auto; box-sizing: border-box; padding: 22px; display: grid; gap: 16px; align-content: start;
+.scrim { position: fixed; inset: 0; z-index: 1300; display: flex; justify-content: flex-end; overscroll-behavior: contain; background: rgba(5, 8, 14, 0.62); animation: fade 0.25s var(--ease); }
+.drawer { width: min(540px, 100%); height: 100%; overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 22px; display: grid; gap: 16px; align-content: start;
   background: linear-gradient(180deg, #0e1424, #080d16); border-left: 1px solid var(--line-strong); box-shadow: -30px 0 80px rgba(0, 0, 0, 0.55);
   color: var(--text); outline: none; animation: slide 0.38s var(--ease); }
 .drawerHead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
