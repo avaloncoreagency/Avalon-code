@@ -1,4 +1,4 @@
--- REVIEW ONLY. Production has an extra anon EXECUTE grant; staging/repository do not.
+-- Historical review. The candidate implements this proposal in 20261130131015_restore_version_owner_execute.sql. Production has an extra anon EXECUTE grant; staging/repository do not.
 -- The current function is SECURITY INVOKER and checks is_owner: no anonymous restore was demonstrated.
 -- Apply only after owner authorization and baseline ACL backup. No tables or data are changed.
 begin;

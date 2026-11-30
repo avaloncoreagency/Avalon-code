@@ -20,12 +20,17 @@ alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;
 grant select, insert, delete on storage.objects to anon, authenticated;`;
 
-async function setup() {
+async function setup({ restoreAclDrift = false } = {}) {
   const db = new PGlite();
   await db.exec(fs.readFileSync('tests/sql/00_supabase_stub.sql', 'utf8'));
   await db.exec(STORAGE_STUB);
   await db.exec(`insert into auth.users(id) values('${MIGUEL}'),('${SAMUEL}'),('${STRANGER}')`);
   for (const file of fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort()) {
+    if (restoreAclDrift && file.endsWith('_restore_version_owner_execute.sql')) {
+      await db.exec('grant execute on function public.os_project_restore_version(uuid,text) to anon');
+      const before = await db.query("select has_function_privilege('anon','public.os_project_restore_version(uuid,text)','EXECUTE') allowed");
+      assert.equal(before.rows[0].allowed,true);
+    }
     await db.exec(fs.readFileSync('supabase/migrations/' + file, 'utf8'));
     if (file.startsWith('20261102053022'))
       await db.exec(`insert into agency_memberships values('${MIGUEL}','owner'),('${SAMUEL}','owner'),('${STRANGER}','operator')`);
@@ -323,4 +328,29 @@ test('source handoff is limited to a sealed project/version pair, requires AAL2 
   assert.equal((await h.one("select count(*)::int n from os_audit where project_id=$1 and summary='Source handoff read by delegated token'",[a.projectId])).n,1);
   await h.as('anon');
   await h.fails(call,[secretHash,a.projectId,a.versionId],'28000');
+});
+
+
+test('production restore ACL drift is repaired without changing owner or Storage behavior', async t => {
+  const h = await setup({restoreAclDrift:true});
+  t.after(() => h.db.close());
+  const acl = await h.one(`select
+    has_function_privilege('anon','public.os_project_restore_version(uuid,text)','EXECUTE') anon,
+    has_function_privilege('authenticated','public.os_project_restore_version(uuid,text)','EXECUTE') authenticated,
+    prosecdef definer from pg_proc where oid=to_regprocedure('public.os_project_restore_version(uuid,text)')`);
+  assert.deepEqual(acl,{anon:false,authenticated:true,definer:false});
+  await h.as('authenticated',MIGUEL);
+  const a = await importVersion(h);
+  await h.as('anon');
+  assert.match((await h.fails('select os_project_restore_version($1)',[a.versionId],'42501')).message,/permission denied/i);
+  await h.as('authenticated',STRANGER);
+  assert.match((await h.fails('select os_project_restore_version($1)',[a.versionId],'42501')).message,/owner session/i);
+  for (const owner of [MIGUEL,SAMUEL]) {
+    await h.as('authenticated',owner);
+    const result = await h.one('select os_project_restore_version($1) id',[a.versionId]);
+    const restored = await h.one('select project_id,restored_from,sealed from os_project_versions where id=$1',[result.id]);
+    assert.deepEqual(restored,{project_id:a.projectId,restored_from:a.versionId,sealed:true});
+    assert.deepEqual(await h.q('select path,sha256 from os_project_files where version_id=$1 order by path',[result.id]),
+      await h.q('select path,sha256 from os_project_files where version_id=$1 order by path',[a.versionId]));
+  }
 });
