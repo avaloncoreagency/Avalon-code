@@ -67,7 +67,7 @@ export default async function QuoteDetail({ params, searchParams }: { params: Pr
   const err = errCode ? (Object.hasOwn(ERROR_TEXT, errCode) ? ERROR_TEXT[errCode] : ERROR_TEXT.save) : null;
   const pdf = (v: number, inline: boolean) => `/admin/workspace/crm/quotes/${id}/pdf?v=${v}${inline ? "&view=inline" : ""}`;
   const verifiedContracts = quote.status === "accepted" ? await supabase.from("crm_contracts").select("id,title,verified_quote_revision")
-    .eq("lead_id",quote.lead_id).eq("status","verified_signed") : null;
+    .eq("lead_id",quote.lead_id).eq("status","verified_signed").is("terminated_on", null) : null;
   const downloadable = ["approved", "sent", "accepted"].includes(quote.status);
   const today = new Date().toISOString().slice(0, 10);
   const blockers = content ? acceptanceBlockers(content) : [];
@@ -106,6 +106,7 @@ export default async function QuoteDetail({ params, searchParams }: { params: Pr
     {!deleted && quote.status === "accepted" && <section className={s.panel} aria-labelledby="next-contract">
       {cur && !!verifiedContracts?.data?.length && <form className={s.form} action={linkVerifiedContract}>
         <input type="hidden" name="quote_id" value={quote.id}/><input type="hidden" name="revision" value={cur.id}/>
+        <p className={s.muted}>{pick(lang,"Solo se vinculan contratos sin terminación registrada. Los documentos anteriores permanecen en el historial.","Only agreements without a recorded termination can be linked. Previous documents remain in the history.")}</p>
         <label className={s.field}>{pick(lang,"Contrato firmado y verificado","Verified signed contract")}<select name="contract_id" required>
           {verifiedContracts.data.filter(c => !c.verified_quote_revision || c.verified_quote_revision===cur.id).map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
         <label><input name="matched" type="checkbox" value="yes" required/> {pick(lang,"Verifiqué que los términos firmados coinciden con esta revisión aceptada.","I verified that the signed terms match this accepted revision.")}</label>

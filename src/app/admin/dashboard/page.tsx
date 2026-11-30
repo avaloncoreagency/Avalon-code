@@ -107,7 +107,7 @@ export default async function DashboardPage() {
         <div className={s.kpi} role="listitem"><span>{pick(lang, "Contenido próximo (14 días)", "Upcoming content (14 days)")}</span><strong>{n(upcomingCount.count)}</strong><small>{overdue === null ? pick(lang, "Vencidos no verificados", "Overdue count unavailable") : overdue > 0 ? pick(lang, `${overdue} vencido(s)`, `${overdue} overdue`) : "Marketing Hub"}</small></div>
       </div>
 
-      <div className={s.sectionTitle}><h2>{pick(lang, "Pulso comercial", "Commercial pulse")}</h2><span>{salesReady ? <Link href="/admin/workspace/crm/sales">{pick(lang, "Ver ventas →", "View sales →")}</Link> : pick(lang, "Migración de ventas pendiente de aprobación", "Sales migration pending approval")}</span></div>
+      <div className={s.sectionTitle}><h2>{pick(lang, "Pulso comercial", "Commercial pulse")}</h2><span>{salesReady ? <Link href="/admin/workspace/crm/sales">{pick(lang, "Ver ventas →", "View sales →")}</Link> : pick(lang, "Datos de ventas no disponibles", "Sales data unavailable")}</span></div>
       <div className={s.kpis} role="list" aria-label={pick(lang, "Indicadores comerciales", "Commercial indicators")}>
         <Link className={s.kpi} role="listitem" href="/admin/workspace/crm/sales"><span>{pick(lang, "Ingresos contratados", "Contracted revenue")}</span><strong>{salesReady ? money(lang, primary?.contracted ?? 0, primary?.currency ?? "USD") : "—"}</strong><small>{salesReady ? pick(lang, `${primary?.sales ?? 0} venta(s) · cobrado ${money(lang, primary?.collected ?? 0, primary?.currency ?? "USD")}`, `${primary?.sales ?? 0} sale(s) · collected ${money(lang, primary?.collected ?? 0, primary?.currency ?? "USD")}`) : pick(lang, "Sin fuente de datos", "No data source")}</small></Link>
         <Link className={s.kpi} role="listitem" href="/admin/workspace/crm/sales"><span>{pick(lang, "Recurrente contratado / mes", "Contracted recurring / mo")}</span><strong>{salesReady ? money(lang, primary?.recurring_monthly ?? 0, primary?.currency ?? "USD") : "—"}</strong><small>{pick(lang, "Servicios mensuales vendidos", "Monthly services sold")}</small></Link>
@@ -136,7 +136,7 @@ export default async function DashboardPage() {
         </div>;
       })()}
 
-      <div className={s.sectionTitle}><h2>{pick(lang, "Módulos", "Modules")}</h2><span>{schemaReady ? pick(lang, "Base de datos activa", "Database active") : pick(lang, "Migración de módulos pendiente de aprobación", "Module migration pending approval")}</span></div>
+      <div className={s.sectionTitle}><h2>{pick(lang, "Módulos", "Modules")}</h2><span>{schemaReady ? pick(lang, "Base de datos activa", "Database active") : pick(lang, "Datos de módulos no disponibles", "Module data unavailable")}</span></div>
       <ModuleCards lang={lang} stats={stats} />
 
       <div className={s.sectionTitle}><h2>{pick(lang, "Operaciones", "Operations")}</h2></div>
@@ -177,8 +177,8 @@ export default async function DashboardPage() {
             <li><span>Supabase Auth</span><span className={s.pill} data-tone="ok">{pick(lang, "Sesión verificada", "Session verified")}</span></li>
             <li><span>{pick(lang, "Membresía de propietario", "Owner membership")}</span><span className={s.pill} data-tone="ok">RLS</span></li>
             <li><span>{pick(lang, "Base de datos de módulos", "Module database")}</span><span className={s.pill} data-tone={schemaReady ? "ok" : "warn"}>{schemaReady ? pick(lang, "Activa", "Active") : pick(lang, "Pendiente", "Pending")}</span></li>
-            <li><span>CRM</span><span className={s.pill} data-tone={crmLeads.error ? "warn" : "ok"}>{crmLeads.error ? pick(lang, "Migración pendiente", "Migration pending") : pick(lang, "Activo", "Active")}</span></li>
-            <li><span>{pick(lang, "Ventas y Clientes 360°", "Sales and 360° clients")}</span><span className={s.pill} data-tone={salesReady ? "ok" : "warn"}>{salesReady ? pick(lang, "Activo", "Active") : pick(lang, "Migración pendiente", "Migration pending")}</span></li>
+            <li><span>CRM</span><span className={s.pill} data-tone={crmLeads.error ? "warn" : "ok"}>{crmLeads.error ? pick(lang, "Sin verificar", "Unverified") : pick(lang, "Activo", "Active")}</span></li>
+            <li><span>{pick(lang, "Ventas y Clientes 360°", "Sales and 360° clients")}</span><span className={s.pill} data-tone={salesReady ? "ok" : "warn"}>{salesReady ? pick(lang, "Activo", "Active") : pick(lang, "Sin verificar", "Unverified")}</span></li>
             <li><span>{pick(lang, "Acceso con contraseña", "Password sign-in")}</span><span className={s.pill} data-tone={passwordEnabled ? "ok" : "off"}>{passwordEnabled ? pick(lang, "Habilitado", "Enabled") : pick(lang, "Deshabilitado", "Disabled")}</span></li>
             <li><span>{pick(lang, "Integraciones externas", "External integrations")}</span><span className={s.pill} data-tone="off">{connected}/{INTEGRATIONS.length} {pick(lang, "conectadas", "connected")}</span></li>
           </ul>

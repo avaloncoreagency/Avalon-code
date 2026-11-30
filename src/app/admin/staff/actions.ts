@@ -18,6 +18,9 @@ function done(status: string): never {
   revalidatePath("/admin/staff");
   redirect(`/admin/staff?status=${status}`);
 }
+function nextAccessTimestamp(previous: string) {
+  return new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
+}
 
 /** staff-invite error codes → status shown to the owner (anything unknown stays "invite-failed"). */
 const INVITE_FAILURES: Record<string, string> = {
@@ -83,22 +86,63 @@ export async function setStaffAccess(form: FormData) {
   const can_create_events = active && get(form, "can_create_events") === "yes";
   const job_title = get(form, "job_title") || "operator";
   if (!UUID.test(employeeId) || displayName.length > 80 || !displayName || !isJobTitle(job_title))
-    done("invalid");
+    return { error: "invalid" };
+  if (employeeId === userId) return { error: "denied" };
   const { data: directory, error: directoryError } = await supabase.rpc("office_directory");
-  if (directoryError || !Array.isArray(directory) ||
-      !directory.some(m => m.user_id === employeeId && m.role === "operator"))
-    done("denied");
-  const saved = await supabase.from("staff_portal_access").upsert({
-    commercial_permissions: commercialPermissions.filter(([key]) => form.getAll("commercial_permissions").includes(key)).map(([key]) => key),
+  if (directoryError || !Array.isArray(directory)) return { error: "failed" };
+  if (!directory.some(m => m.user_id === employeeId && m.role === "operator"))
+    return { error: "denied" };
+  const current = await supabase.from("staff_portal_access").select("active,updated_at").eq("user_id", employeeId).maybeSingle();
+  if (current.error) return { error: "failed" };
+  const expected = get(form, "expected_updated_at");
+  if ((current.data?.updated_at ?? "") !== expected) return { error: "employee-stale" };
+  if (current.data?.active === true && !active) return { error: "employee-removal-required" };
+  // Existing assignments are intentionally retained for recovery. Restoring access must be a fresh owner decision.
+  if (active && current.data?.active !== true && get(form, "confirm_activation") !== "yes")
+    return { error: "employee-activation-review" };
+  const changes = {
+    commercial_permissions: active ? commercialPermissions.filter(([key]) => form.getAll("commercial_permissions").includes(key)).map(([key]) => key) : [],
     user_id: employeeId, active, can_create_casefiles, can_message, can_create_events, job_title,
-    granted_by: userId, updated_at: new Date().toISOString(),
-  }, { onConflict: "user_id" });
-  if (saved.error) done("failed");
+    granted_by: userId, updated_at: nextAccessTimestamp(expected),
+  };
+  const saved = current.data
+    ? await supabase.from("staff_portal_access").update(changes).eq("user_id", employeeId).eq("updated_at", expected).select("user_id,updated_at").maybeSingle()
+    : await supabase.from("staff_portal_access").insert(changes).select("user_id,updated_at").maybeSingle();
+  if (saved.error || !saved.data) return { error: saved.error?.code === "23505" || !saved.error ? "employee-stale" : "failed" };
   // The directory is a limited address book, never a staff role provider.
   const contact = await supabase.from("staff_contacts").upsert({
     user_id: employeeId, display_name: displayName, is_listed: active,
   }, { onConflict: "user_id" });
-  done(contact.error ? "directory-failed" : active ? "access-enabled" : "access-revoked");
+  // Keep the entered name mounted for a retry and return the exact version this action saved, not a newer draft.
+  if (contact.error) return { error: "directory-failed", updatedAt: saved.data.updated_at as string };
+  done("employee-saved");
+}
+
+/** Remove access, never the Auth identity or commercial history. Both confirmations are mandatory server-side. */
+export async function removeStaffEmployee(form: FormData) {
+  const { supabase, userId } = await requireOwner();
+  const employeeId = get(form, "employee_id");
+  if (!UUID.test(employeeId)) return { error: "invalid" };
+  if (employeeId === userId) return { error: "denied" };
+  if (get(form, "confirm_remove_access") !== "yes" || !["ELIMINAR", "REMOVE"].includes(get(form, "confirm_remove_team").toUpperCase()))
+    return { error: "employee-removal-confirmation" };
+  const directory = await supabase.rpc("office_directory");
+  if (directory.error || !Array.isArray(directory.data)) return { error: "failed" };
+  if (!directory.data.some(m => m.user_id === employeeId && m.role === "operator"))
+    return { error: "denied" };
+  const current = await supabase.from("staff_portal_access").select("updated_at").eq("user_id", employeeId).maybeSingle();
+  if (current.error) return { error: "failed" };
+  const expected = get(form, "expected_updated_at");
+  if ((current.data?.updated_at ?? "") !== expected) return { error: "employee-stale" };
+  // The existing DB trigger unlists the contact atomically; staff_active() denies even already-issued JWTs.
+  const changes = { active: false, can_create_casefiles: false, can_message: false, can_create_events: false,
+    commercial_permissions: [], granted_by: userId, updated_at: nextAccessTimestamp(expected) };
+  const saved = current.data
+    ? await supabase.from("staff_portal_access").update(changes).eq("user_id", employeeId).eq("updated_at", expected).select("user_id").maybeSingle()
+    : await supabase.from("staff_portal_access").insert({ ...changes, user_id: employeeId }).select("user_id").maybeSingle();
+  if (saved.error || !saved.data) return { error: saved.error?.code === "23505" || !saved.error ? "employee-stale" : "failed" };
+  revalidatePath("/staff");
+  done("employee-removed");
 }
 
 /** Assigned client access is a redacted name card, not full CRM/finance RLS. */

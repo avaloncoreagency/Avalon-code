@@ -9,6 +9,92 @@ const EMP1="00000000-0000-4000-8000-0000000000c3";
 const EMP2="00000000-0000-4000-8000-0000000000d4";
 const OUT="00000000-0000-4000-8000-0000000000e5";
 
+test("staff contact listing stays revoked after an interleaved late owner upsert", {timeout:120000}, async t=>{
+ const db=new PGlite();t.after(()=>db.close());
+ const ADMIN="00000000-0000-4000-8000-0000000000f6";
+ const PENDING="00000000-0000-4000-8000-000000000077";
+ const FIRST_CONTACT="00000000-0000-4000-8000-000000000088";
+ await db.exec(fs.readFileSync("tests/sql/00_supabase_stub.sql","utf8"));
+ for(const id of [MIGUEL,SAMUEL,EMP1,EMP2,OUT,ADMIN,PENDING,FIRST_CONTACT])
+   await db.query("insert into auth.users(id) values($1)",[id]);
+ for(const file of fs.readdirSync("supabase/migrations").filter(f=>f.endsWith(".sql")).sort()){
+   await db.exec(fs.readFileSync("supabase/migrations/"+file,"utf8"));
+   if(file.startsWith("20261102053022")) await db.query(`insert into agency_memberships(user_id,role) values
+     ($1,'owner'),($2,'owner'),($3,'operator'),($4,'operator'),($5,'admin'),($6,'operator'),($7,'operator')`,
+     [MIGUEL,SAMUEL,EMP1,EMP2,ADMIN,PENDING,FIRST_CONTACT]);
+ }
+ await db.query("insert into auth.mfa_factors(user_id,status) values($1,'verified'),($2,'verified')",[EMP1,EMP2]);
+ const as=async id=>{
+   await db.exec("reset role");
+   await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:id,aal:'aal2'})]);
+   await db.exec("set role authenticated");
+ };
+ const rows=async(sql,params)=>(await db.query(sql,params)).rows;
+ const upsert=id=>db.query(`insert into staff_contacts(user_id,display_name,is_listed) values($1,'Synthetic contact',true)
+   on conflict(user_id) do update set display_name=excluded.display_name,is_listed=excluded.is_listed`,[id]);
+ const listed=async id=>(await rows("select is_listed from staff_contacts where user_id=$1",[id]))[0]?.is_listed;
+ await as(MIGUEL);
+ await db.query(`insert into staff_portal_access(user_id,active,can_message,commercial_permissions)
+   values($1,true,true,array['sales_history']),($2,true,true,'{}'),($3,true,false,'{}')`,[EMP1,EMP2,ADMIN]);
+ await upsert(EMP1);await upsert(EMP2);
+ assert.equal(await listed(EMP1),true,'an active operator can be listed');
+
+ // Deterministic interleaving of the two application writes. PGlite has one session;
+ // this is not a multi-process lock/wait test. SQL lock-order reasoning lives in the migration.
+ await db.query("update staff_portal_access set active=true where user_id=$1",[EMP1]); // owner A: access saved
+ await db.query(`update staff_portal_access set active=false,can_message=false,can_create_casefiles=false,
+   can_create_events=false,commercial_permissions='{}' where user_id=$1`,[EMP1]); // owner B: remove
+ assert.equal(await listed(EMP1),false,'existing revocation trigger unlists the contact');
+ await upsert(EMP1); // owner A: delayed address-book write
+ assert.equal(await listed(EMP1),false,'late upsert must not list a removed operator');
+ await db.query("update staff_contacts set is_listed=true where user_id=$1",[EMP1]);
+ assert.equal(await listed(EMP1),false,'direct UPDATE cannot bypass the same rule');
+ assert.deepEqual((await rows(`select active,can_message,can_create_casefiles,can_create_events,commercial_permissions
+   from staff_portal_access where user_id=$1`,[EMP1]))[0],{
+   active:false,can_message:false,can_create_casefiles:false,can_create_events:false,commercial_permissions:[],
+ },'contact writes never reactivate access or restore permissions');
+
+ await as(EMP2);
+ assert.equal((await rows("select * from staff_contacts where user_id=$1",[EMP1])).length,0,'active colleagues cannot address the removed employee');
+ await assert.rejects(db.query("insert into staff_private_messages(recipient_id,body) values($1,'Synthetic message')",[EMP1]),{code:'42501'});
+ await as(EMP1);
+ assert.equal((await rows("select crm_private.staff_active() active"))[0].active,false,'the same AAL2 claims stay denied');
+ assert.equal((await rows("select * from staff_contacts")).length,0);
+
+ await as(MIGUEL);
+ await db.query("insert into staff_portal_access(user_id,active) values($1,true)",[FIRST_CONTACT]);
+ await db.query("update staff_portal_access set active=false where user_id=$1",[FIRST_CONTACT]);
+ assert.equal(await listed(FIRST_CONTACT),undefined,'removal may happen before the first contact exists');
+ await upsert(FIRST_CONTACT);
+ assert.equal(await listed(FIRST_CONTACT),false,'the first delayed INSERT stays unlisted too');
+ await upsert(PENDING);
+ assert.equal(await listed(PENDING),false,'operator without an access row stays unlisted');
+ assert.equal((await rows("select * from staff_portal_access where user_id=$1",[PENDING])).length,0,'the listing guard does not create access rows');
+ await upsert(ADMIN);
+ assert.equal(await listed(ADMIN),false,'the actor being an owner cannot make an admin target an active operator');
+ await assert.rejects(upsert(OUT),{code:'23503'},'an Auth identity without trusted membership cannot be inserted');
+ for(const owner of [MIGUEL,SAMUEL]){
+   await upsert(owner);
+   assert.equal(await listed(owner),true,'both trusted owners retain their existing contact behavior');
+ }
+ await assert.rejects(db.query("update staff_contacts set user_id=$1 where user_id=$2",[OUT,EMP1]),
+   /staff_contact_identity_immutable/,'moving the contact must not bypass the insert lock order');
+
+ await db.query("update staff_portal_access set active=true where user_id=$1",[EMP1]);
+ await upsert(EMP1);
+ assert.equal(await listed(EMP1),true,'a fresh activation can list the operator again');
+ await db.exec("begin");
+ await db.query("update staff_portal_access set active=false where user_id=$1",[EMP1]);
+ await upsert(EMP1);
+ assert.equal(await listed(EMP1),false);
+ await db.exec("rollback");
+ assert.equal(await listed(EMP1),true,'rollback restores the contact with the access transaction');
+ assert.equal((await rows("select active from staff_portal_access where user_id=$1",[EMP1]))[0].active,true);
+ const guard=(await rows(`select p.prosecdef,p.provolatile,has_function_privilege('authenticated',p.oid,'execute') callable
+   from pg_proc p where p.oid='crm_private.staff_contact_listing_guard()'::regprocedure`))[0];
+ assert.deepEqual(guard,{prosecdef:false,provolatile:'v',callable:false},'the trigger is volatile, invoker-only and not a new callable API');
+});
+
 test("commercial history returns the active agent's sales and commissions only, with pagination and MFA", {timeout:120000}, async t=>{
  const db = new PGlite();
  t.after(()=>db.close());

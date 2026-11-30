@@ -6,7 +6,7 @@ import { freshness } from "@/lib/dev-bridge/core";
 import { getLang } from "@/lib/i18n-server";
 import { pick, type Lang } from "@/lib/i18n";
 import { BRIDGES, DEV_MODE, LIBRARY, SECTIONS, sourceHref } from "@/lib/dev-mode/registry";
-import { isUuid } from "@/lib/os/domain";
+import { isUuid, MODULE_KEYS } from "@/lib/os/domain";
 import { ownerName } from "@/components/sales/ui";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import { Catalog } from "../catalog";
@@ -27,11 +27,11 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
   const link = (href:string,label:string) => <Link className={s.link} href={href}>{label}</Link>;
   let content;
   if (section === "bridges") {
-    content = <div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p><div className={s.nav}>{link(href,t("Abrir bridge","Open bridge"))}{name === "Dev Bridge" && link("/admin/dev-bridge/ledger",t("Registro de desarrollo","Development ledger"))}</div></article>)}</div>;
+    content = <><p>{t("Elige el bridge según la tarea. Abrirlo consulta su estado; registrar una referencia no conecta ni instala un proveedor.","Choose a bridge for the task. Opening it reads its state; registering a reference does not connect or install a provider.")}</p><div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p><div className={s.actions}>{link(href,t(`Abrir ${name}`,`Open ${name}`))}{name === "Dev Bridge" && link("/admin/dev-bridge/ledger",t("Registro de desarrollo","Development ledger"))}</div></article>)}</div></>;
   } else if (section === "source") {
     const q = typeof query.q === "string" ? query.q.trim().slice(0,100) : "";
     const client = typeof query.client === "string" && isUuid(query.client) ? query.client : "";
-    const category = typeof query.category === "string" ? query.category.slice(0,40) : "";
+    const category = typeof query.category === "string" && MODULE_KEYS.some(key => key === query.category) ? query.category : "";
     let products = supabase.from("os_projects").select("id,name,module,client_id,updated_at",{count:"exact"});
     if (q) products = products.ilike("name", `%${q.replace(/[\\%_]/g,"\\$&")}%`);
     if (client) products = products.eq("client_id",client);
@@ -48,12 +48,14 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
     for (const row of versions?.data ?? []) if (!byProject.has(row.project_id)) byProject.set(row.project_id,row);
     const pageHref = (n:number) => `?${new URLSearchParams({q,client,category,page:String(n)})}`;
     content = <>
+      <p>{t("Abre la versión importada de un producto, revisa su fuente y prepara una continuación para Claude Code o Codex. El contexto conserva el producto y la versión seleccionados.","Open a product's imported version, review its source and prepare a continuation for Claude Code or Codex. The context keeps the selected product and version.")}</p>
       {link(LIBRARY,t("Importar o abrir Biblioteca","Import or open Library"))}
       <form className={s.form}><label>{t("Buscar por producto","Search products")}<input name="q" defaultValue={q} maxLength={100}/></label>
-        <label>{t("Cliente","Client")}<select name="client" defaultValue={client}><option value="">{t("Todos","All")}</option>{clients.data?.map(c => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label>
-        <label>{t("Categoría (clave del módulo)","Category (module key)")}<input name="category" defaultValue={category} maxLength={40}/></label>
+        <label>{t("Cliente","Client")}<select name="client" defaultValue={client}><option value="">{t("Todos","All")}</option>{client && !clients.data?.some(c => c.id === client) && <option value={client}>{t("Cliente seleccionado","Selected client")}</option>}{clients.data?.map(c => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label>
+        <label>{t("Categoría","Category")}<select name="category" defaultValue={category}><option value="">{t("Todas","All")}</option>{MODULE_KEYS.map(key => <option key={key} value={key}>{({website:"Website",ecommerce:"E-commerce",crm_creator:"CRM Creator",receptionist:"AI Receptionist",chatbots:"AI Chatbots",marketing:"Marketing"})[key]}</option>)}</select></label>
         <button>{t("Filtrar","Filter")}</button></form>
       {result.error || versions?.error ? <p role="status">{t(...UNKNOWN)}</p> : null}
+      {clients.error && <p role="status">{t("No se pudo cargar la lista de clientes. El filtro seleccionado se conserva; puedes buscar por producto.","The client list could not be loaded. The selected filter is preserved; you can search by product.")}</p>}
       {!result.error && !result.data?.length ? <p>{t("No hay productos con estos filtros.","No products match these filters.")}</p> : null}
       <div className={s.grid}>{result.data?.map(project => {
         const version = byProject.get(project.id);

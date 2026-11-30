@@ -33,6 +33,11 @@ export default async function SettingsPage() {
   return (
     <Suite active="settings">
       <PageHeader eyebrow={pick(lang, "Cuenta", "Account")} title={pick(lang, "Configuración", "Settings")} description={pick(lang, "Estado del sistema, preferencias e integraciones. Los cambios de infraestructura requieren aprobación de los propietarios.", "System status, preferences and integrations. Infrastructure changes require owner approval.")} />
+      <Panel title={pick(lang,"Opciones de desarrollo","Development options")} id="developer-mode">
+        <p>{pick(lang,"Dev Mode reúne código fuente, repositorios, superpoderes y los bridges de Avalon. Dev Bridge y su registro de desarrollo están dentro de este espacio.","Dev Mode brings together source code, repositories, superpowers and Avalon's bridges. Dev Bridge and its development ledger are inside this workspace.")}</p>
+        <Link className={s.button} href={DEV_MODE}><Icon name="blueprint"/> {pick(lang,"Abrir Dev Mode","Open Dev Mode")}</Link>
+        <p className={s.meta}>{pick(lang,"Acceso para propietarios. Consultar o registrar recursos no instala código ni activa servicios.","Owner access. Browsing or registering resources does not install code or activate services.")}</p>
+      </Panel>
       <div className={s.split}>
         <div>
           <Panel title={pick(lang, "Estado del sistema", "System status")} id="status">
@@ -73,10 +78,6 @@ export default async function SettingsPage() {
           </Panel>
         </div>
       </div>
-      <Panel title="Developer Mode" id="developer-mode">
-        <p className={s.meta}>{pick(lang,"Herramientas de ingeniería para propietarios.","Engineering tools for owners.")}</p>
-        <Link className={s.button} href={DEV_MODE}><Icon name="blueprint"/> {pick(lang,"Abrir Dev Mode","Open Dev Mode")}</Link>
-      </Panel>
     </Suite>
   );
 }

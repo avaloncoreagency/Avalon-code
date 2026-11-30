@@ -2,8 +2,8 @@
 // AGENT PORTAL on SYNTHETIC data: PGlite + REST bridge + production build (`npm run build` first). Runs with
 // AGENT_PORTAL_BROWSER=1. Chromium emulation — NOT physical Safari. No invitation is sent (no Edge Function runs here).
 // Checks: sidebar entry «AGENT PORTAL» directly above «Configuración»; invitations and the invitation identity live in
-// the portal (sender exact, BLOCKED without evidence, preview signed by the signed-in owner); Configuración has no
-// agent-invitation settings; «verified» is refused without evidence; no horizontal scroll at 320–1440 px.
+// the portal (sender exact, pending/failed/evidence states, illustrative preview signed by the signed-in owner);
+// Configuración has no agent-invitation settings; «verified» is refused without evidence; no horizontal scroll at 320–1440 px.
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
 const { spawn } = require('node:child_process'), { createServer } = require('node:http');
 
@@ -65,10 +65,14 @@ test('AGENT PORTAL: above Configuración, owns invitations and agent management'
   for (const n of ['employee_email', 'invitee_name', 'invite_job_title', 'invite_lang']) assert.equal(await form.locator(`[name="${n}"]`).count(), 1, n);
   assert.equal(await form.locator('[name="inviter_name"]').count(), 0, 'the browser never sends the inviter name');
   const identity = page.locator('section[data-agent-invite-identity]');
-  assert.equal(await identity.getAttribute('data-agent-invite-identity'), 'blocked');
+  assert.equal(await identity.getAttribute('data-agent-invite-identity'), 'pending');
   const text = await identity.innerText();
   assert.match(text, /avalonacoreagency@gmail\.com/);
-  assert.match(text, /BLOQUEADO: sin verificar/);
+  assert.match(text, /Verificación pendiente/);
+  assert.doesNotMatch(text, /BLOQUEADO|BLOCKED/);
+  assert.match(text, /Guardar este registro no cambia el remitente ni la configuración SMTP/);
+  assert.match(text, /Vista ilustrativa de la invitación/);
+  assert.match(text, /su firma y remitente pueden diferir/);
   assert.match(text, new RegExp(`${SIGNER} · Cofundador \\| Avalon Core Agency`));
   await page.frameLocator('iframe[data-preview="invite"]').getByText(`${SIGNER} te ha enviado una invitación`, { exact: false }).waitFor();
   await page.frameLocator('iframe[data-preview="invite"]').getByText('ACTIVAR MI CUENTA').waitFor();
@@ -83,17 +87,25 @@ test('AGENT PORTAL: above Configuración, owns invitations and agent management'
   await identity.locator('summary', { hasText: 'Cambiar remitente' }).click();
   const sender = identity.locator('form[data-invite-sender-form]');
   await sender.locator('select[name="invite_sender_status"]').selectOption('verified');
-  await sender.getByRole('button', { name: 'Guardar remitente' }).click();
+  await sender.getByRole('button', { name: 'Guardar registro del remitente' }).click();
   await page.waitForURL(u => u.searchParams.get('invite_sender') === 'invalid', { waitUntil: 'commit' });
   await page.locator('section[data-agent-invite-identity] [role="alert"]').waitFor();
   assert.equal((await db.query('select invite_sender_status s from avalon_company_settings')).rows[0].s, 'unverified');
-  await page.locator('section[data-agent-invite-identity] summary', { hasText: 'Cambiar remitente' }).click();
   const sender2 = page.locator('form[data-invite-sender-form]');
+  assert.equal(await sender2.isVisible(), true, 'the form stays open to correct validation errors');
+  await sender2.locator('select[name="invite_sender_status"]').selectOption('failed');
+  await sender2.locator('textarea[name="invite_sender_evidence"]').fill('Comprobación sintética QA: el remitente observado no coincidió.');
+  await sender2.getByRole('button', { name: 'Guardar registro del remitente' }).click();
+  await page.waitForURL(u => u.searchParams.get('invite_sender') === 'saved', { waitUntil: 'commit' });
+  await page.locator('section[data-agent-invite-identity="failed"]').waitFor();
+  assert.match(await identity.innerText(), /Un propietario registró una comprobación fallida/);
+  await identity.locator('summary', { hasText: 'Cambiar remitente' }).click();
   await sender2.locator('select[name="invite_sender_status"]').selectOption('verified');
   await sender2.locator('textarea[name="invite_sender_evidence"]').fill('Authentication-Results: spf=pass dkim=pass header.d=gmail.com (sintético QA)');
-  await sender2.getByRole('button', { name: 'Guardar remitente' }).click();
+  await sender2.getByRole('button', { name: 'Guardar registro del remitente' }).click();
   await page.waitForURL(u => u.searchParams.get('invite_sender') === 'saved', { waitUntil: 'commit' });
   await page.locator('section[data-agent-invite-identity="evidence-recorded"]').waitFor();
+  assert.match(await identity.innerText(), /Esto no confirma el estado actual de SMTP/);
   const row = (await db.query('select invite_sender_email e, invite_sender_status s, updated_by u from avalon_company_settings')).rows[0];
   assert.deepEqual([row.e, row.s, row.u], ['avalonacoreagency@gmail.com', 'verified', OWNER]);
 

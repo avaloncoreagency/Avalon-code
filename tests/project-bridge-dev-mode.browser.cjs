@@ -88,10 +88,17 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     await page.goto(origin+'/admin/settings');
     await page.getByRole('link',{name:i===0?'Abrir Dev Mode':'Open Dev Mode'}).click();
     await page.getByRole('heading',{name:'Developer Mode',exact:true}).waitFor();
+    assert.equal(await page.getByRole('navigation',{name:i===0?'Herramientas de ingeniería':'Engineering tools'}).locator('[aria-current="page"]').getAttribute('href'),BASE);
     await page.getByRole('navigation',{name:i===0?'Herramientas de ingeniería':'Engineering tools'}).getByRole('link',{name:'Bridges',exact:true}).click();
     for (const label of ['Dev Bridge','Project Bridge','Creative Bridge']) await page.getByRole('heading',{name:label,exact:true}).waitFor();
     assert.equal(await page.getByRole('link',{name:i===0?'Registro de desarrollo':'Development ledger',exact:true}).getAttribute('href'),'/admin/dev-bridge/ledger');
     assert.equal(await page.locator('a[href="/admin/dev-bridge/ledger"]').count(),1);
+    await page.getByRole('link',{name:i===0?'Abrir Dev Bridge':'Open Dev Bridge',exact:true}).click();
+    await page.getByRole('heading',{name:'Developer Mode',exact:true}).waitFor();
+    assert.equal(await page.getByRole('navigation',{name:i===0?'Herramientas de ingeniería':'Engineering tools'}).locator('[aria-current="page"]').getAttribute('href'),BASE+'/bridges');
+    await page.goto(origin+'/admin/dev-bridge/ledger');
+    await page.getByRole('heading',{name:'Developer Mode',exact:true}).waitFor();
+    assert.equal(await page.getByRole('navigation',{name:i===0?'Herramientas de ingeniería':'Engineering tools'}).locator('[aria-current="page"]').getAttribute('href'),BASE+'/bridges');
     await page.goto(origin+BASE+'/source?q=Proyecto');
     const source = await page.getByRole('link',{name:i===0?'Archivos, versiones y respaldo':'Files, versions and backup'}).getAttribute('href');
     assert.equal(source,'/admin/workspace/library/'+pid+'?version='+version);
@@ -126,12 +133,24 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
       await page.getByLabel('GitHub URL').fill('https://github.com/example/fixture');
       await page.getByRole('button',{name:'Registrar',exact:true}).click();
       await page.getByText('Cambio guardado.',{exact:true}).waitFor();
+      const create = page.locator('details').filter({has:page.getByText('Registrar repositorio',{exact:true})});
+      await create.locator('summary').click();
+      await create.getByLabel('Nombre',{exact:true}).fill('Draft retained QA');
+      await create.getByLabel('GitHub URL').fill('https://github.com/example/fixture');
+      await create.getByLabel('Evaluación, dependencias y permisos').fill('Synthetic notes to preserve after a duplicate.');
+      await create.getByRole('button',{name:'Registrar',exact:true}).click();
+      await create.getByRole('alert').filter({hasText:'ya está registrado'}).waitFor();
+      assert.equal(await create.getByLabel('Nombre',{exact:true}).inputValue(),'Draft retained QA');
+      assert.equal(await create.getByLabel('Evaluación, dependencias y permisos').inputValue(),'Synthetic notes to preserve after a duplicate.');
+      await create.getByLabel('GitHub URL').fill('https://github.com/example/fixture-retry');
+      await create.getByRole('button',{name:'Registrar',exact:true}).click();
+      await page.getByRole('heading',{name:'Draft retained QA',exact:true}).waitFor();
       await page.reload();
     }
     await page.getByRole('heading',{name:'Fixture repository'}).waitFor();
     for (const width of [320,375,390,430,768,1440]) {
       await page.setViewportSize({width,height:850});
-      for (const section of ['bridges','source','repositories','superpowers']) {
+      for (const section of ['','bridges','source','repositories','superpowers']) {
         await page.goto(origin+BASE+'/'+section);
         const overflow = await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
         assert.ok(overflow<=1, `${section} at ${width}px: ${overflow}px`);

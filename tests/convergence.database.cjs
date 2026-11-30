@@ -6,6 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const verifiedContract = require('./helpers/verified-contract.cjs');
 const { PGlite } = require('@electric-sql/pglite');
 
@@ -199,4 +200,111 @@ test('contracts, catalogue and subscriptions: MSA→SOW, termination, scoped adv
   await as(MIGUEL);
   assert.deepEqual(await all('select * from crm_commissions order by id'), commissionsBefore, 'no commission row created or changed');
   assert.deepEqual(await all('select code, commission_kind, commission_value from crm_service_catalog order by code'), catalogCommissionBefore, 'catalogue commission rules untouched');
+});
+
+test('recorded contract termination blocks new links and closes, preserving historical sales and replays', { timeout: 240000 }, async t => {
+  const { db, as, one, all } = await setup();
+  t.after(() => db.close());
+  await db.query("insert into auth.mfa_factors(user_id,status) values($1,'verified')", [OPERATOR]);
+  await as(MIGUEL);
+  await db.query("update crm_service_catalog set suggested_price=1500 where code='desarrollo-web'");
+  await db.query("update crm_service_catalog set offer_status='approved' where code='desarrollo-web'");
+  await db.query("insert into staff_portal_access(user_id,active,job_title,commercial_permissions) values($1,true,'seller',array['sale_close','sales_history'])", [OPERATOR]);
+  const asSeller = async () => {
+    await as(OPERATOR);
+    await db.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub: OPERATOR, aal: 'aal2' })]);
+  };
+  const lead = async company => (await one("insert into crm_leads(company,contact,source,owner_id) values($1,'Contacto QA','QA',$2) returning id", [company, MIGUEL])).id;
+  const quote = async (leadId, company) => {
+    const content = {
+      schemaVersion: 1, lang: 'es', currency: 'USD', title: `Propuesta ${company}`, issueDate: '2026-11-30', validUntil: '2099-12-31',
+      client: { company, contact: 'Contacto QA', email: '', phone: '', address: '' }, issuer: { name: 'Avalon', email: '', phone: '' },
+      seller: '', objectives: '', problem: '', solution: 'Solución sintética', scope: 'Alcance sintético', deliverables: 'Entregables',
+      exclusions: 'Exclusiones', dependencies: '', timeline: '', support: '', terms: '', notes: '', thirdPartyCosts: '', model: 'fixed',
+      lines: [{ code: 'desarrollo-web', name: 'Website', description: 'Sitio', kind: 'one_time', qty: 1, unitPrice: '1500' }], commission: null,
+    };
+    const json = JSON.stringify(content);
+    const created = (await one('select crm_quote_create($1,$2,$3::jsonb,$4::jsonb,$5) r',
+      [leadId, crypto.randomUUID(), json, '{}', crypto.createHash('sha256').update(json).digest('hex')])).r;
+    for (const to of ['internal_review', 'approved', 'sent', 'accepted']) {
+      const version = (await one('select version from crm_quotes where id=$1', [created.quote_id])).version;
+      await db.query('select crm_quote_transition($1,$2,$3,$4)', [created.quote_id, version, to, 'Evidencia comercial sintética QA']);
+    }
+    const revision = (await one('select id from crm_quote_versions where quote_id=$1 and version_no=1', [created.quote_id])).id;
+    return { id: created.quote_id, revision };
+  };
+  const close = q => one('select crm_quote_close_sale($1::jsonb) r', [JSON.stringify({ quote_id: q.id, version_no: 1 })]).then(r => r.r);
+  const terminate = id => db.query('select crm_contract_terminate($1,$2,$3)', [id, '2099-06-30', 'Terminación registrada de prueba']);
+  const counts = () => one(`select (select count(*)::int from crm_sales) sales, (select count(*)::int from crm_sale_lines) lines,
+    (select count(*)::int from crm_clients) clients, (select count(*)::int from crm_work_orders) work_orders,
+    (select count(*)::int from crm_tasks) tasks, (select count(*)::int from crm_notifications) notices,
+    (select count(*)::int from crm_commissions) commissions`);
+
+  // The recording is the operational stop, including a future date; no legal date is rewritten.
+  const ownerLead = await lead('Terminación owner QA');
+  const original = await quote(ownerLead, 'Terminación owner QA');
+  const originalContract = await verifiedContract(db, ownerLead, 'Contrato original QA');
+  await db.query('select crm_link_verified_quote_contract($1,$2,$3)', [original.id, original.revision, originalContract]);
+  const saved = await close(original);
+  const saleBefore = await one('select * from crm_sales where id=$1', [saved.sale_id]);
+  await terminate(originalContract);
+  assert.equal((await close(original)).sale_id, saved.sale_id, 'an existing sale still replays after termination');
+  assert.equal((await close(original)).replayed, true);
+  assert.deepEqual(await one('select * from crm_sales where id=$1', [saved.sale_id]), saleBefore, 'the historical sale is unchanged');
+  const originalEvidence = await one('select status,verified_quote_revision,terminated_on from crm_contracts where id=$1', [originalContract]);
+  assert.equal(originalEvidence.status, 'verified_signed', 'the signed document remains historical evidence');
+  assert.equal(originalEvidence.verified_quote_revision, original.revision, 'an existing link is never cleared');
+  assert.equal(new Date(originalEvidence.terminated_on).toISOString().slice(0, 10), '2099-06-30');
+
+  const later = await quote(ownerLead, 'Terminación owner QA');
+  const beforeRejected = await counts();
+  await assert.rejects(close(later), /won_requires_verified_contract/, 'a new close on an already-Won lead cannot reuse a terminated contract');
+  await assert.rejects(db.query('select crm_confirm_sale($1::jsonb)', [JSON.stringify({ idempotency_key: crypto.randomUUID(), lead_id: ownerLead,
+    lines: [{ service_code: 'desarrollo-web', unit_price: '1500' }] })]), /won_requires_verified_contract/, 'the direct owner sale path has the same gate');
+  assert.deepEqual(await counts(), beforeRejected, 'a rejected close creates no client, sale, delivery, notice or commission');
+
+  const stoppedLead = await lead('Sin vínculo terminado QA');
+  const stopped = await quote(stoppedLead, 'Sin vínculo terminado QA');
+  const stoppedContract = await verifiedContract(db, stoppedLead, 'Contrato terminado sin vínculo QA');
+  await terminate(stoppedContract);
+  await assert.rejects(db.query("update crm_leads set stage_id='won' where id=$1", [stoppedLead]), /won_requires_verified_contract/);
+  await assert.rejects(db.query('select crm_link_verified_quote_contract($1,$2,$3)', [stopped.id, stopped.revision, stoppedContract]), /won_requires_verified_contract/);
+  await assert.rejects(db.query('update crm_contracts set verified_quote_revision=$1 where id=$2', [stopped.revision, stoppedContract]), /won_requires_verified_contract/,
+    'a direct owner write cannot create a new link to the terminated record');
+  assert.equal((await one('select verified_quote_revision from crm_contracts where id=$1', [stoppedContract])).verified_quote_revision, null);
+
+  // Manual sales without a lead/revision keep their existing policy. A fresh valid contract also permits an owner close.
+  const manual = (await one('select crm_confirm_sale($1::jsonb) r', [JSON.stringify({ idempotency_key: crypto.randomUUID(),
+    new_client: { legal_name: 'Venta manual independiente QA' }, lines: [{ service_code: 'desarrollo-web', unit_price: '1500' }] })])).r;
+  assert.ok(manual.sale_id);
+  await verifiedContract(db, ownerLead, 'Nuevo contrato owner sin terminación QA');
+  assert.ok((await close(later)).sale_id, 'the owner policy does not newly require an exact-revision link');
+
+  // Seller: another valid contract for the lead cannot replace the terminated contract of this exact revision.
+  const sellerLead = await lead('Terminación seller QA');
+  await db.query('select crm_lead_assign_seller($1,$2)', [sellerLead, OPERATOR]);
+  const sellerQuote = await quote(sellerLead, 'Terminación seller QA');
+  const sellerContract = await verifiedContract(db, sellerLead, 'Contrato de revisión seller QA');
+  await db.query('select crm_link_verified_quote_contract($1,$2,$3)', [sellerQuote.id, sellerQuote.revision, sellerContract]);
+  const alternateContract = await verifiedContract(db, sellerLead, 'Otro contrato seller sin terminación QA');
+  await terminate(sellerContract);
+  const beforeSellerRejected = await counts();
+  await asSeller();
+  assert.equal((await one('select staff_seller_quote($1) r', [sellerQuote.id])).r.contract_verified_for_revision, false,
+    'the seller UI uses the same eligibility as closing');
+  await assert.rejects(close(sellerQuote), /won_requires_verified_contract/, 'a different valid contract cannot authorize this seller revision');
+  await as(MIGUEL);
+  assert.deepEqual(await counts(), beforeSellerRejected, 'seller rejection rolls back even a later revision-link check');
+  assert.notEqual((await one('select stage_id from crm_leads where id=$1', [sellerLead])).stage_id, 'won');
+  const freshSellerQuote = await quote(sellerLead, 'Terminación seller QA');
+  await db.query('select crm_link_verified_quote_contract($1,$2,$3)', [freshSellerQuote.id, freshSellerQuote.revision, alternateContract]);
+  await asSeller();
+  assert.equal((await one('select staff_seller_quote($1) r', [freshSellerQuote.id])).r.contract_verified_for_revision, true);
+  const sellerSale = await close(freshSellerQuote);
+  await as(MIGUEL);
+  await terminate(alternateContract);
+  await asSeller();
+  assert.equal((await close(freshSellerQuote)).sale_id, sellerSale.sale_id, 'seller history replays without reopening a sale');
+  assert.equal((await all('select * from staff_seller_sales()')).length, 1);
+  assert.equal((await one('select staff_seller_quote($1) r', [freshSellerQuote.id])).r.closed, true);
 });
