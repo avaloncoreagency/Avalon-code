@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const load = require('../creative-bridge/continuity-loader.cjs');
 const { readZip } = load('src/lib/project-bridge/zip.ts');
 const { BRIDGE_LIMITS } = load('src/lib/project-bridge/policy.ts');
+const { verifyExportEntries } = load('src/lib/project-bridge/export-manifest.ts');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const LIMITS = { ...BRIDGE_LIMITS, archiveBytes: 105 * 1024 * 1024, entries: BRIDGE_LIMITS.entries + 1,
   totalUncompressedBytes: BRIDGE_LIMITS.totalUncompressedBytes + 1024 * 1024 };
@@ -14,20 +15,8 @@ function verifyArchive(bytes, expectedZipHash) {
   if (expectedZipHash && archive !== expectedZipHash) throw Error('archive_digest_mismatch');
   const zip = readZip(bytes,LIMITS);
   if (!zip.ok) throw Error(zip.reason);
-  const files = new Map(zip.entries.map(file => [file.path,file.bytes]));
-  const data = files.get('AVALON_EXPORT.json');
-  if (!data || data.length > 1024 * 1024) throw Error('missing_or_large_manifest');
-  files.delete('AVALON_EXPORT.json');
-  const manifest = JSON.parse(Buffer.from(data).toString('utf8'));
-  if (manifest.format !== 'avalon-library-export/1' || !hex(manifest.version?.content_digest) ||
-      !Array.isArray(manifest.files) || !files.size || manifest.files.length !== files.size) throw Error('invalid_manifest');
-  for (const file of manifest.files) {
-    const content = files.get(file.path);
-    if (!content || content.length !== file.size || hash(content) !== file.sha256) throw Error('file_integrity_mismatch');
-    files.delete(file.path);
-  }
-  if (files.size) throw Error('invalid_manifest');
-  return { archive_sha256:archive, version_id:manifest.version.id, project_id:manifest.project?.id,
+  const { manifest } = verifyExportEntries(zip.entries);
+  return { archive_sha256:archive, version_id:manifest.version.id, project_id:manifest.project.id,
     version_number:manifest.version.number, manifest_digest:manifest.version.content_digest, files:manifest.files.length };
 }
 
