@@ -16,7 +16,7 @@ const SETTLE: Record<string, [string, string]> = { weekly: ["Semanal", "Weekly"]
 const MODEL: Record<string, [string, string]> = { fixed: ["Precio fijo", "Fixed price"], monthly: ["Suscripción", "Subscription"], commission: ["Variable (porcentaje / comisión)", "Variable (percentage / commission)"], hybrid: ["Híbrido", "Hybrid"] };
 const CLOSE_ERRORS: Record<string, [string, string]> = {
   quote_version_changed: ["La cotización cambió mientras revisabas. Recarga y revisa la versión vigente.", "The quote changed while you were reviewing. Reload and review the current version."],
-  won_requires_verified_contract: ["Falta un contrato firmado y verificado para esta oportunidad.", "A signed, verified contract for this opportunity is missing."],
+  won_requires_verified_contract: ["Se necesita un contrato firmado y verificado, sin terminación registrada, para esta oportunidad.", "This opportunity needs a signed, verified contract without a recorded termination."],
   crm_forbidden: ["No tienes permiso para cerrar ventas.", "You are not allowed to close sales."],
 };
 
@@ -32,7 +32,7 @@ export async function QuoteClosePanel({ db, lang, quote, content, closeError, re
   const codes = [...new Set(content.lines.map(l => l.code).filter((c): c is string => !!c))];
   const [catalog, contract, sale, acceptance] = await Promise.all([
     codes.length ? db.from("crm_service_catalog").select("code,billing_type,active").in("code", codes) : Promise.resolve({ data: [] as CatalogEntry[], error: null }),
-    db.from("crm_contracts").select("id,title,verified_at").eq("lead_id", quote.lead_id).eq("status", "verified_signed").order("verified_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("crm_contracts").select("id,title,verified_at").eq("lead_id", quote.lead_id).eq("status", "verified_signed").is("terminated_on", null).order("verified_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("crm_sales").select("id,sale_number").eq("quote_id", quote.id).limit(1).maybeSingle(),
     db.from("crm_quote_events").select("note,created_at").eq("quote_id", quote.id).eq("to_status", "accepted").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
@@ -141,7 +141,7 @@ export async function QuoteClosePanel({ db, lang, quote, content, closeError, re
           : (target === "sent" || target === "accepted") && <PathEvidence key={`${quote.id}:${quote.version}:${target}`} lang={lang} kind={target} label={pick(lang,...(pathLabels[target] ?? transition.label))} action={transitionQuote} quoteId={quote.id} version={quote.version} />}
       </>}
       {next?.key === "contract" && <>
-        <p data-blocker="contract_not_verified" className={g.hint}>{t("La propuesta aceptada todavía necesita un contrato firmado y verificado. No se repiten los términos comerciales.", "The accepted proposal still needs a signed and verified agreement. Commercial terms are reused.")}</p>
+        <p data-blocker="contract_not_verified" className={g.hint}>{t("La propuesta aceptada necesita un contrato firmado y verificado, sin terminación registrada. Se conservan los documentos anteriores y los términos comerciales.", "The accepted proposal needs a signed, verified agreement without a recorded termination. Previous documents and commercial terms are preserved.")}</p>
         {contractDraftHref && <a className={`${s.button} ${s.primary} ${g.cta}`} href={contractDraftHref}>{t("Preparar contrato con esta cotización", "Prepare agreement from this quote")}</a>}
         <a className={s.button} href={contractHref}>{t("Abrir contrato de la oportunidad", "Open the opportunity agreement")}</a>
         <p className={g.hint}>{t("Usa el expediente contractual para registrar el documento real y su verificación; después vuelve a la cotización.", "Use the agreement record to log the real document and verification; then return to the quote.")}</p>

@@ -3,7 +3,9 @@ import { back, field, ownerForAction, uuidField } from "@/lib/os/actions";
 import { isUuid } from "@/lib/os/domain";
 import { CATEGORIES, DEV_MODE, LIBRARY, REVIEW, repositorySlug } from "@/lib/dev-mode/registry";
 
-export async function saveEntry(form: FormData) {
+export type CatalogSaveState = { error?: "invalid" | "approval" | "duplicate" | "save" };
+
+export async function saveEntry(_previous: CatalogSaveState, form: FormData): Promise<CatalogSaveState> {
   const { supabase } = await ownerForAction();
   const kind = field(form, "kind");
   const repository = kind === "repository";
@@ -13,17 +15,24 @@ export async function saveEntry(form: FormData) {
   const name = text("name"), state = text("state");
   const ownership = text("ownership"), category = text("category");
   const slug = repositorySlug(text("url"));
-  if ((field(form,"id") !== "" && !id) || !["repository", "superpower", "skill"].includes(kind) || !name || !REVIEW.some(item => item === state) ||
-      (!id && repository && (!slug || !["avalon", "external"].includes(ownership))) ||
-      (!id && kind === "superpower" && !CATEGORIES.some(item => item === category))) back(path, { error: "invalid" });
+  if ((field(form,"id") !== "" && !id) || !["repository", "superpower", "skill"].includes(kind) || !name || name.length > 120 || !REVIEW.some(item => item === state) ||
+      (repository && (!id && !slug || !["avalon", "external"].includes(ownership))) ||
+      (!id && kind === "superpower" && !CATEGORIES.some(item => item === category))) return { error: "invalid" };
 
   const metadata = { name, state, version_ref: text("version_ref"), license: text("license"), notes: text("notes"), evidence: text("evidence") };
-  const operation = id
-    ? supabase.from("os_dev_catalog").update({ ...metadata, ...(repository ? { ownership } : {}) }).eq("id", id).eq("kind", kind)
-    : supabase.from("os_dev_catalog").insert({ ...metadata, kind, ownership: repository ? ownership : null,
-      repository_slug: repository ? slug : null, category: kind === "superpower" ? category : null });
-  const result = await operation.select("id").single();
-  back(path, result.data ? { ok: "saved" } : { error: "save" });
+  if (metadata.version_ref.length > 160 || metadata.license.length > 160 || metadata.notes.length > 4000 || metadata.evidence.length > 2000) return { error: "invalid" };
+  if (state === "approved" && (metadata.evidence.length < 8 || repository && (!metadata.version_ref || !metadata.license))) return { error: "approval" };
+  try {
+    const operation = id
+      ? supabase.from("os_dev_catalog").update({ ...metadata, ...(repository ? { ownership } : {}) }).eq("id", id).eq("kind", kind)
+      : supabase.from("os_dev_catalog").insert({ ...metadata, kind, ownership: repository ? ownership : null,
+        repository_slug: repository ? slug : null, category: kind === "superpower" ? category : null });
+    const result = await operation.select("id").single();
+    if (result.error || !result.data) return { error: result.error?.code === "23505" ? "duplicate" : "save" };
+  } catch {
+    return { error: "save" };
+  }
+  back(path, { ok: "saved" });
 }
 
 export async function saveRelationship(form: FormData) {

@@ -1,10 +1,10 @@
-import { commercialPermissions } from "@/lib/staff/commercial-permissions";
 import Link from "next/link";
 import { InviteSubmit } from "@/components/agents/invite-submit";
+import { EmployeeControls } from "@/components/agents/employee-controls";
 import { Suite } from "@/components/suite/suite";
 import { requireOwner } from "@/lib/auth/session";
 import { randomUUID } from "node:crypto";
-import { decideQuoteDeletion, inviteStaffEmployee, setStaffAccess, grantStaffClient, revokeStaffClient, grantStaffLead, revokeStaffLead, assignWorkItem, manageWorkItem, assignLeadToSeller } from "./actions";
+import { decideQuoteDeletion, inviteStaffEmployee, setStaffAccess, removeStaffEmployee, grantStaffClient, revokeStaffClient, grantStaffLead, revokeStaffLead, assignWorkItem, manageWorkItem, assignLeadToSeller } from "./actions";
 import { isSellerTitle } from "@/lib/staff/seller";
 import { WorkCalendar } from "@/components/staff/work-calendar";
 import { DEFAULT_TZ, KIND_LABEL, PRIORITY_LABEL, STATUS_LABEL, dayKey, timeLabel, when, workKpis, type WorkItem } from "@/lib/staff/work";
@@ -17,7 +17,7 @@ import { getLang } from "@/lib/i18n-server";
 import { pick } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 type StaffMember = { user_id:string; role:string; email:string; display_name:string };
-type Access = { commercial_permissions:string[]; user_id:string; active:boolean; can_create_casefiles:boolean; can_message:boolean; can_create_events:boolean; job_title:string };
+type Access = { commercial_permissions:string[]; user_id:string; active:boolean; can_create_casefiles:boolean; can_message:boolean; can_create_events:boolean; job_title:string; updated_at:string };
 type LeadGrant = { user_id:string; lead_id:string; access_level:string; active:boolean };
 type LeadOption = { id:string; company:string };
 type Grant = { user_id:string; client_id:string; client_name:string; access_level:string; active:boolean };
@@ -62,7 +62,7 @@ export default async function StaffAdministration({searchParams}:{
  const {supabase,userId} = await requireOwner();
  const [roster,access,grants,clients,casefiles,contacts,messages,audit,leadGrants,leads] = await Promise.all([
    supabase.rpc("office_directory"),
-   supabase.from("staff_portal_access").select("user_id,active,can_create_casefiles,can_message,can_create_events,job_title,commercial_permissions"),
+    supabase.from("staff_portal_access").select("user_id,active,can_create_casefiles,can_message,can_create_events,job_title,commercial_permissions,updated_at"),
    supabase.from("staff_client_grants").select("user_id,client_id,client_name,access_level,active")
      .order("updated_at",{ascending:false}).limit(200),
    supabase.from("crm_clients").select("id,legal_name").neq("status","archived")
@@ -105,6 +105,17 @@ export default async function StaffAdministration({searchParams}:{
    const label = contactName ? personDisplayName({ ...member, display_name: contactName }, "") : "";
    return label || personDisplayName(member, fallback);
  };
+ const activeMembers = members.filter(m => a.some(x => x.user_id === m.user_id && x.active));
+ const inactiveMembers = members.filter(m => !a.some(x => x.user_id === m.user_id && x.active));
+ const employeeCard = (m: StaffMember) => {
+   const current = a.find(x => x.user_id === m.user_id);
+   return <article className={s.card} key={`${m.user_id}:${current?.updated_at ?? "new"}`} data-employee-id={m.user_id}>
+     <h3>{memberName(m)}</h3><p className={s.muted}>{m.email}</p>
+     <p><strong>{current?.active ? pick(lang, "Activo", "Active") : pick(lang, "Sin acceso", "No access")}</strong></p>
+     <EmployeeControls id={m.user_id} name={memberName(m, "")} email={m.email} access={current} lang={lang}
+       saveAction={setStaffAccess} removeAction={removeStaffEmployee} />
+   </article>;
+ };
  const sellers = members.filter(m=>a.some(x=>x.user_id===m.user_id&&x.active&&isSellerTitle(x.job_title)));
  // Calendar control: one employee at a time (or the whole team).
  const agent = agentParam && members.some(m=>m.user_id===agentParam) ? agentParam : "";
@@ -119,11 +130,21 @@ export default async function StaffAdministration({searchParams}:{
    </div><Link className={s.button} href="/admin/workspace/crm/clients">Volver a Clientes 360°</Link></header>
    {inviteStatus && <p role="status" className={s.flash}>{inviteStatus}</p>}
    {status && Object.hasOwn(statuses,status) && <p role="status" className={s.flash}>{statuses[status]}</p>}
-   {!ready && <p role="alert" className={s.flash}>El módulo aún no está disponible. Verifica la migración, permisos y conexión del entorno aislado.</p>}
+    {status === "employee-saved" && <p role="status" className={s.flash}>{pick(lang,
+      "Cambios del empleado guardados. Revisa su estado actual en la ficha.",
+      "Employee changes saved. Review the current status on the record.")}</p>}
+    {status === "employee-removed" && <p role="status" className={s.flash}>{pick(lang,
+      "Acceso revocado y permisos vaciados. La ficha está en Sin acceso / bajas; su cuenta e historial se conservan.",
+      "Access revoked and permissions cleared. The record is under No access / offboarded; the account and history are retained.")}</p>}
+   {!ready && <p role="alert" className={s.flash}>{pick(lang,
+     "No se pudo cargar el control de agentes. Recarga la página para reintentar; si continúa, revisa la conexión y los permisos de acceso.",
+     "Employee management could not be loaded. Reload the page to retry; if this continues, check the connection and access permissions.")}</p>}
    {ready && <>
     <section className={s.panel} aria-labelledby="staff-invite">
       <h2 id="staff-invite">Invitar agente</h2>
-      <p className={s.muted}>Solo los propietarios pueden enviar invitaciones. La invitación sale firmada por ti y el acceso permanece desactivado hasta tu aprobación.</p>
+      <p className={s.muted}>{pick(lang,
+        "Solo los propietarios pueden enviar invitaciones. Supabase Auth envía el enlace de activación y el acceso permanece desactivado hasta tu aprobación.",
+        "Only owners can send invitations. Supabase Auth sends the activation link and access remains disabled until you approve it.")}</p>
       <form action={inviteStaffEmployee} className={s.form} data-agent-invite-form>
         <label className={s.field}>Correo electrónico del agente
           <input type="email" name="employee_email" autoComplete="email" maxLength={254}
@@ -145,34 +166,16 @@ export default async function StaffAdministration({searchParams}:{
     </section>
     <AgentInvitationPanel supabase={supabase} userId={userId} lang={lang} status={inviteSender ?? null} />
     <section className={s.panel} aria-labelledby="staff-roster"><h2 id="staff-roster">Control de empleados</h2>
-      <p className={s.muted}>Fase 1: solo empleados que ya existan en Auth y tengan membresía técnica <code>operator</code>. Activar un permiso no crea cuentas ni envía invitaciones.</p>
+      <p className={s.muted}>{pick(lang, "Edita el nombre, cargo y permisos de cada persona. Eliminar del equipo revoca el acceso con dos confirmaciones y conserva su historial.",
+        "Edit each person's name, job title and permissions. Remove from team revokes access after two confirmations and preserves their history.")}</p>
       {!members.length && <p>No hay empleados preaprobados. No se autoriza el registro público.</p>}
-      <div className={s.grid}>{members.map(m=>{
-        const current=a.find(x=>x.user_id===m.user_id);
-        return <article className={s.card} key={m.user_id}>
-          <h3>{memberName(m)}</h3><p className={s.muted}>{m.email}</p>
-          <p><strong>{current?.active ? "Activo" : "Sin acceso"}</strong></p>
-          <form action={setStaffAccess} className={s.form}>
-            <input name="employee_id" type="hidden" value={m.user_id}/>
-            <label className={s.field}>Nombre visible a compañeros
-              <input name="display_name" defaultValue={memberName(m, "")} maxLength={80} required />
-            </label>
-            <label className={s.field}>Acceso al portal <select name="active" defaultValue={current?.active?"yes":"no"}>
-              <option value="no">Revocado / inactivo</option><option value="yes">Activo</option>
-            </select></label>
-            <label className={s.field}>Cargo (no concede permisos por sí solo) <select name="job_title" defaultValue={current?.job_title ?? "operator"}>
-              {JOB_TITLES.map(([v,l])=><option key={v} value={v}>{l}</option>)}
-            </select></label>
-            <label><input type="checkbox" name="can_create_casefiles" value="yes" defaultChecked={current?.can_create_casefiles} /> Crear expedientes privados</label>
-            <label><input type="checkbox" name="can_message" value="yes" defaultChecked={current?.can_message} /> Mensajería privada</label>
-            <label><input type="checkbox" name="can_create_events" value="yes" defaultChecked={current?.can_create_events} /> Crear actividades propias en su calendario</label>
-            <fieldset><legend>{lang === "en" ? "Commercial permissions" : "Permisos comerciales"}</legend>
-              {commercialPermissions.map(([key, es, en]) => <label key={key} className={s.field}><span><input type="checkbox" name="commercial_permissions" value={key} defaultChecked={current?.commercial_permissions?.includes(key)} /> {lang === "en" ? en : es}</span></label>)}
-            </fieldset>
-            <button className={s.button} type="submit">Guardar permisos</button>
-          </form>
-        </article>;
-      })}</div>
+      <h3>{pick(lang, "Activos", "Active")} · {activeMembers.length}</h3>
+      {!activeMembers.length && <p className={s.muted}>{pick(lang, "No hay empleados con acceso activo.", "No employees currently have active access.")}</p>}
+      <div className={s.grid}>{activeMembers.map(employeeCard)}</div>
+      <h3 id="staff-inactive">{pick(lang, "Sin acceso / bajas", "No access / offboarded")} · {inactiveMembers.length}</h3>
+      <p className={s.muted}>{pick(lang, "Aquí aparecen las invitaciones pendientes de activación y las bajas. Usa Editar para revisar permisos y asignaciones antes de activar el acceso; no se envía otra invitación.",
+        "Pending activations and offboarded employees appear here. Use Edit to review permissions and assignments before enabling access; no new invitation is sent.")}</p>
+      <div className={s.grid}>{inactiveMembers.map(employeeCard)}</div>
     </section>
     <section className={s.panel} aria-labelledby="staff-clients"><h2 id="staff-clients">Asignar clientes</h2>
       <p className={s.muted}>La asignación permite consultar el nombre del cliente y trabajar en un expediente separado; no concede acceso a las finanzas ni a todo Cliente 360°.</p>

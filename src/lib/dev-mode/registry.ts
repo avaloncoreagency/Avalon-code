@@ -19,6 +19,14 @@ export const CATEGORIES = ["vision", "voice", "automation", "memory", "builder",
 export const REVIEW = ["discovered", "evaluating", "approved", "blocked", "archived"] as const;
 export const sourceHref = (id: string) => `${LIBRARY}/${id}`;
 
+/** Legacy bridge URLs belong to Dev Mode without breaking existing handoff links. */
+export function devModeSection(pathname: string) {
+  const path = pathname.replace(/\/+$/, "");
+  if (path === "/admin/dev-bridge" || path.startsWith("/admin/dev-bridge/")) return "bridges";
+  if (path === DEV_MODE) return "overview";
+  return SECTIONS.find(([key]) => key !== "overview" && path === `${DEV_MODE}/${key}`)?.[0] ?? null;
+}
+
 export function repositorySlug(input: string) {
   const match = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+?)\/?$/i.exec(input.trim());
   if (!match) return null;

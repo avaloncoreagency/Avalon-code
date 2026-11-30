@@ -1,43 +1,43 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pick, type Lang } from "@/lib/i18n";
-import { CATEGORIES, REVIEW } from "@/lib/dev-mode/registry";
-import { saveEntry, saveRelationship } from "./actions";
+import Link from "next/link";
+import { DEV_MODE } from "@/lib/dev-mode/registry";
+import { saveRelationship } from "./actions";
+import { EntryForm } from "./entry-form";
 import s from "./dev-mode.module.css";
 
-type Kind = "superpower" | "skill" | "repository";
-type Entry = { id:string; kind:Kind; name:string; category:string|null; repository_slug:string|null; ownership:string|null; state:string; version_ref:string; license:string; notes:string; evidence:string };
+export type Kind = "superpower" | "skill" | "repository";
+export type Entry = { id:string; kind:Kind; name:string; category:string|null; repository_slug:string|null; ownership:string|null; state:string; version_ref:string; license:string; notes:string; evidence:string };
 const LABELS = { discovered:["Descubierto","Discovered"], evaluating:["En evaluación","Evaluating"], approved:["Aprobado para integrar","Approved for integration"], blocked:["Bloqueado","Blocked"], archived:["Archivado","Archived"] } as const;
 
-function EntryForm({lang,kind,row}:{lang:Lang;kind:Kind;row?:Entry}) {
-  const t = (es:string,en:string) => pick(lang,es,en);
-  const repo = kind === "repository";
-  return <form action={saveEntry} className={s.form}>
-    <input type="hidden" name="kind" value={kind}/>
-    {row && <input type="hidden" name="id" value={row.id}/>}
-    <label>{t("Nombre","Name")}<input name="name" defaultValue={row?.name} maxLength={120} required/></label>
-    {repo && !row && <label>GitHub URL<input type="url" name="url" placeholder="https://github.com/owner/repo" maxLength={180} required/></label>}
-    {repo && <label>{t("Origen","Origin")}<select name="ownership" defaultValue={row?.ownership ?? "external"}><option value="external">{t("Externo","External")}</option><option value="avalon">Avalon</option></select></label>}
-    {kind === "superpower" && !row && <label>{t("Categoría","Category")}<select name="category">{CATEGORIES.map(c => <option key={c} value={c}>{c.toUpperCase()}</option>)}</select></label>}
-    <label>{t("Estado de revisión","Review status")}<select name="state" defaultValue={row?.state ?? "discovered"}>{REVIEW.map(state => <option key={state} value={state}>{p(lang,LABELS[state])}</option>)}</select></label>
-    <label>{t("Versión o commit","Version or commit")}<input name="version_ref" maxLength={160} defaultValue={row?.version_ref}/></label>
-    <label>{t("Licencia","License")}<input name="license" maxLength={160} defaultValue={row?.license}/></label>
-    <label>{t("Evaluación, dependencias y permisos","Assessment, dependencies and permissions")}<textarea name="notes" maxLength={4000} defaultValue={row?.notes}/></label>
-    <label>{t("Evidencia de revisión","Review evidence")}<textarea name="evidence" maxLength={2000} defaultValue={row?.evidence}/></label>
-    <button>{row ? t("Guardar cambios","Save changes") : t("Registrar","Register")}</button>
-  </form>;
-}
 const p = (lang:Lang, pair:readonly [string,string]) => pick(lang,...pair);
 
 export async function Catalog({lang,repositories,query,db}:{lang:Lang;repositories:boolean;query:Record<string,unknown>;db:SupabaseClient}) {
   const t = (es:string,en:string) => pick(lang,es,en);
-  const [response, links] = await Promise.all([
-    db.from("os_dev_catalog").select("id,kind,name,category,repository_slug,ownership,state,version_ref,license,notes,evidence").order("name").order("id").limit(300),
-    repositories ? null : db.from("os_dev_catalog_links").select("from_id,to_id").limit(1000),
+  const path = `${DEV_MODE}/${repositories ? "repositories" : "superpowers"}`;
+  const q = typeof query.q === "string" ? query.q.trim().slice(0,100) : "";
+  const page = typeof query.page === "string" && /^\d{1,4}$/.test(query.page) ? Number(query.page) : 0;
+  const pageSize = 30;
+  let request = db.from("os_dev_catalog").select("id,kind,name,category,repository_slug,ownership,state,version_ref,license,notes,evidence", { count:"exact" })
+    .in("kind", repositories ? ["repository"] : ["superpower","skill"]);
+  if (q) request = request.ilike("name", `%${q.replace(/[\\%_]/g,"\\$&")}%`);
+  const [response, options] = await Promise.all([
+    request.order("name").order("id").range(page * pageSize, page * pageSize + pageSize - 1),
+    repositories ? null : db.from("os_dev_catalog").select("id,kind,name,state", { count:"exact" }).in("kind",["repository","skill"])
+      .neq("state","archived").order("name").order("id").limit(300),
   ]);
-  if (response.error) return <p role="status">{t("Catálogo no disponible. Verifica la migración de Dev Mode.","Catalog unavailable. Check the Dev Mode migration.")}</p>;
-  const entries = (response.data ?? []) as Entry[];
-  const names = new Map(entries.map(entry => [entry.id,entry.name]));
-  const rows = entries.filter(entry => (entry.kind === "repository") === repositories);
+  if (response.error) return <p role="status">{t("No se pudo consultar el catálogo. Intenta de nuevo; no se ha determinado la causa.","The catalog could not be read. Try again; the cause has not been determined.")} <Link href={path}>{t("Reintentar","Retry")}</Link></p>;
+  const rows = (response.data ?? []) as Entry[];
+  const entries = (options?.data ?? []) as Pick<Entry,"id"|"kind"|"name"|"state">[];
+  const names = new Map([...entries,...rows].map(entry => [entry.id,entry.name]));
+  const links = !repositories && rows.length ? await db.from("os_dev_catalog_links").select("from_id,to_id", { count:"exact" }).in("from_id", rows.map(row => row.id)).limit(1000) : null;
+  // Existing links can point outside the option limit or at archived entries. Read their labels directly.
+  const missingNames = [...new Set((links?.data ?? []).map(item => item.to_id as string).filter(id => !names.has(id)))];
+  const labelReads = await Promise.all(Array.from({ length: Math.ceil(missingNames.length / 100) }, (_, index) =>
+    db.from("os_dev_catalog").select("id,name").in("id", missingNames.slice(index * 100, (index + 1) * 100))));
+  for (const result of labelReads) if (!result.error) for (const entry of result.data ?? []) names.set(entry.id, entry.name);
+  const unresolvedNames = missingNames.some(id => !names.has(id));
+  const pageHref = (n:number) => `${path}?${new URLSearchParams({q,page:String(n)})}`;
   return <>
     {query.error && <p role="alert">{t("No se guardó. Revisa los campos, duplicados y requisitos de aprobación.","Nothing was saved. Check fields, duplicates and approval requirements.")}</p>}
     {query.ok && !query.error && <p role="status">{t("Cambio guardado.","Change saved.")}</p>}
@@ -48,18 +48,26 @@ export async function Catalog({lang,repositories,query,db}:{lang:Lang;repositori
       <summary>{kind === "repository" ? t("Registrar repositorio","Register repository") : kind === "skill" ? t("Registrar habilidad","Register skill") : t("Registrar superpoder","Register superpower")}</summary>
       <EntryForm lang={lang} kind={kind}/>
     </details>)}</div>
-    {links?.error && <p role="status">{t("Relaciones no disponibles.","Relationships unavailable.")}</p>}
-    {!rows.length && <p>{t("Todavía no hay registros en esta sección.","There are no records in this section yet.")}</p>}
+    <form className={s.form} method="get">
+      <label>{t("Buscar en el catálogo","Search the catalog")}<input name="q" defaultValue={q} maxLength={100}/></label>
+      <button type="submit">{t("Buscar","Search")}</button>
+      {q && <Link className={s.link} href={path}>{t("Limpiar búsqueda","Clear search")}</Link>}
+    </form>
+    {(links?.error || options?.error) && <p role="status">{t("No se pudieron consultar todas las relaciones o sus recursos. Reintenta antes de vincular.","Relationships or their resources could not all be read. Retry before linking.")}</p>}
+    {unresolvedNames && <p role="status">{t("Algunos nombres de recursos vinculados no están disponibles. Recarga para identificarlos antes de quitar esas relaciones.","Some linked resource names are unavailable. Reload to identify them before removing those relationships.")}</p>}
+    {(options?.count ?? 0) > 300 && <p className={s.notice}>{t("El selector de relaciones muestra los primeros 300 recursos por nombre. El catálogo puede recorrerse con la búsqueda y la paginación.","The relationship selector shows the first 300 resources by name. Browse the catalog with search and pagination.")}</p>}
+    {(links?.count ?? 0) > 1000 && <p className={s.notice}>{t("Se muestran las primeras 1.000 relaciones de esta página.","Showing the first 1,000 relationships for this page.")}</p>}
+    {!rows.length && <p>{q || page ? t("No hay registros con esta búsqueda o página.","No entries match this search or page.") : t("Todavía no hay registros en esta sección.","There are no records in this section yet.")}</p>}
     <div className={s.grid}>{rows.map(row => <article className={`${s.card} ${row.kind === "superpower" ? s.power : ""}`} key={row.id}>
       <h3>{row.name}</h3>
       <p>{row.category?.toUpperCase() ?? (row.kind === "skill" ? t("Habilidad","Skill") : row.ownership === "avalon" ? "Avalon" : t("Externo","External"))} · {p(lang,LABELS[row.state as keyof typeof LABELS])}</p>
       {row.repository_slug && <a href={`https://github.com/${row.repository_slug}`} rel="noreferrer" target="_blank">{row.repository_slug}</a>}
       {row.version_ref && <p><code>{row.version_ref}</code></p>}
       <details><summary>{t("Editar ficha","Edit entry")}</summary><EntryForm lang={lang} kind={row.kind} row={row}/></details>
-      {!repositories && !links?.error && <details><summary>{t("Relaciones","Relationships")}</summary>
+      {!repositories && !links?.error && !options?.error && <details><summary>{t("Relaciones","Relationships")}</summary>
         {links?.data?.filter(l => l.from_id === row.id).map(item => <form className={s.form} key={item.to_id} action={saveRelationship}>
           <input type="hidden" name="source" value={row.id}/><input type="hidden" name="target" value={item.to_id}/>
-          <span>{names.get(item.to_id) ?? item.to_id}</span><button name="operation" value="remove">{t("Quitar relación","Remove relationship")}</button>
+          <span>{names.get(item.to_id) ?? t("Recurso vinculado (nombre no disponible)","Linked resource (name unavailable)")}</span><button name="operation" value="remove" disabled={!names.has(item.to_id)}>{t("Quitar relación","Remove relationship")}</button>
         </form>)}
         <form className={s.form} action={saveRelationship}>
           <input type="hidden" name="source" value={row.id}/><input type="hidden" name="source_kind" value={row.kind}/>
@@ -71,5 +79,10 @@ export async function Catalog({lang,repositories,query,db}:{lang:Lang;repositori
         </form>
       </details>}
     </article>)}</div>
+    <nav className={s.actions} aria-label={t("Páginas del catálogo","Catalog pages")}>
+      {page > 0 && <Link className={s.link} href={pageHref(page - 1)}>{t("Anterior","Previous")}</Link>}
+      <span>{t(`Página ${page + 1} · ${response.count ?? rows.length} registros`, `Page ${page + 1} · ${response.count ?? rows.length} entries`)}</span>
+      {(response.count ?? 0) > (page + 1) * pageSize && <Link className={s.link} href={pageHref(page + 1)}>{t("Siguiente","Next")}</Link>}
+    </nav>
   </>;
 }
