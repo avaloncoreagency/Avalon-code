@@ -146,6 +146,11 @@ Las pruebas se ejecutaron **en local** sobre `b7c2aa7` con PostgreSQL (PGlite) y
   - suscripciones;
   - aislamiento entre vendedores;
   - ciclo de entrega con evidencia.
+- **Navegador (Chromium, build de producción local, puente REST sintético) en el mismo SHA: 3/3 PASS.**
+  - `staff-portal.browser`: el propietario asigna trabajo; la vendedora solo ve lo suyo; revocar y suspender funcionan; sin desbordamiento a 320, 375, 390, 430 y 768 px.
+  - `quotes.browser`: asistente, PDF sin datos internos, estados, descarga, contrato desde la cotización y vista iPhone.
+  - `agent-portal.browser`: invitaciones y gestión de agentes.
+  - `next build` OK.
 - **Limitaciones:**
   - es PGlite local, no la base real;
   - no incluye el navegador (marcado NOT_RUN en la matriz);
