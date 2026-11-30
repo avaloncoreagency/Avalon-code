@@ -215,7 +215,7 @@ test('Staff portal: owners assign, Ana sees only her work, never owners\' privat
   const removal = m.page.getByRole('dialog', { name: 'Eliminar del equipo a Ana QA actualizada' });
   await removeButton.click();
   await removal.getByText('Confirmación 1 de 2', { exact: true }).waitFor();
-  await m.page.screenshot({ path: `${DIR}/employee-removal-step1.png`, fullPage: false });
+  await m.page.screenshot({ path: `${DIR}/employee-removal-step1.png`, fullPage: false, animations: 'disabled' });
   assert.equal(await removal.locator('input[name="confirm_remove_team"]').count(), 0, 'the second confirmation is not shown prematurely');
   await removal.getByRole('button', { name: 'Cancelar', exact: true }).click();
   assert.equal((await one('select active from staff_portal_access where user_id=$1', [ANA])).active, true, 'first cancellation changes nothing');
@@ -245,7 +245,7 @@ test('Staff portal: owners assign, Ana sees only her work, never owners\' privat
   assert.equal(await removal.getByLabel('Escribe ELIMINAR para confirmar').inputValue(), '', 'both confirmations reset on reopen');
   await m.page.setViewportSize({ width: 320, height: 700 });
   assert.ok(await removal.evaluate(el => el.getBoundingClientRect().width <= 320), 'confirmation fits a narrow phone');
-  await m.page.screenshot({ path: `${DIR}/employee-removal-step2-320.png`, fullPage: false });
+  await m.page.screenshot({ path: `${DIR}/employee-removal-step2-320.png`, fullPage: false, animations: 'disabled' });
   await removal.getByLabel('Escribe ELIMINAR para confirmar').fill('ELIMINAR');
   await finalRemove.click();
   await m.page.waitForURL(u => u.searchParams.get('status') === 'employee-removed');
@@ -269,7 +269,7 @@ test('Staff portal: owners assign, Ana sees only her work, never owners\' privat
   await anaCard.getByLabel('Acceso al portal', { exact: true }).selectOption('yes');
   const review = anaCard.getByLabel('Revisé los permisos y las asignaciones; confirmo la activación del acceso.');
   assert.equal(await review.isChecked(), false);
-  await anaCard.screenshot({ path: `${DIR}/employee-editor-320.png` });
+  await anaCard.screenshot({ path: `${DIR}/employee-editor-320.png`, animations: 'disabled' });
   await anaCard.getByRole('button', { name: 'Guardar cambios' }).click();
   assert.equal((await one('select active from staff_portal_access where user_id=$1', [ANA])).active, false, 'reactivation waits for assignment review');
   await review.check();
