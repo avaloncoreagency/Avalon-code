@@ -2,9 +2,11 @@
 import { personDisplayName } from "@/lib/identity/owners";
 
 import { rovingKeyDown } from "@/components/a11y/roving";
+import { useDialogFocus } from "@/components/crm/use-dialog-focus";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { Lang } from "@/lib/i18n";
+import { lockPageScroll } from "@/lib/ui/page-scroll-lock";
 import { Hq3d, type HqPerson } from "./hq-3d";
 import { PresenceAvatar, presenceName } from "./presence-avatar";
 import type { StaffPresence } from "@/lib/office/presence";
@@ -253,14 +255,20 @@ function Sparkline({ values, label }: { values: number[]; label: string }) {
 }
 
 function Drawer({ title, subtitle, onClose, children, lang }: { title: React.ReactNode; subtitle?: React.ReactNode; onClose: () => void; children: React.ReactNode; lang: Lang }) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useDialogFocus(true);
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const unlock = lockPageScroll();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      close.current();
+    };
     window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("keydown", esc); prev?.focus?.(); };
-  }, [onClose]);
+    return () => { window.removeEventListener("keydown", esc); unlock(); };
+    // Polling updates the parent and its onClose prop; the open drawer must retain the user's focus and scroll.
+  }, []);
   return (
     <div className={s.scrim} onClick={e => e.target === e.currentTarget && onClose()}>
       <aside ref={ref} tabIndex={-1} className={s.drawer} role="dialog" aria-modal="true" aria-labelledby="office-drawer-title">

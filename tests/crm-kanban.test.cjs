@@ -49,9 +49,9 @@ test("UI reuses existing owner-protected CRM mutations and manual loss reason", 
   assert.match(crm, /version: lead\.version/, "every move is the versioned update (409 on a concurrent change)");
   assert.match(crm, /restoreTarget\(lead, groupId, stages, history\) : moveTarget\(lead, groupId, stages\)/);
   assert.match(crm, /loss_reason: extra\.lossReason/, "Lost carries the owner's reason to the server rule");
-  assert.match(board, /moveRequirement\(group\) === "loss_reason"\) \{ place\(id, group\); setLostAsk\(lead\)/, "Lost asks for the reason before saving");
+  assert.match(board, /moveRequirement\(group\) === "loss_reason"\) \{[^}]*place\(id, group\); setLostAsk\(lead\); return; \}/, "Lost asks for the reason and returns before saving");
   assert.match(board, /place\(id, null\); \/\/ revert to the previous column/, "failed saves revert the optimistic card");
-  assert.match(board, /if \(pending\.has\(id\) \|\| displayedGroup\(lead, pending\) === group\) return;/, "one in-flight move per card");
+  assert.match(board, /if \(inFlight\.current\.has\(id\) \|\| pending\.has\(id\) \|\| displayedGroup\(lead, pending\) === group\) return;/, "both immediate and optimistic state block duplicate moves per card");
   assert.match(board, /Hasta 50 registros por página/);
 });
 
@@ -68,6 +68,6 @@ test("dragging can auto-scroll to nonadjacent columns without stage-by-stage mut
   assert.match(board, /if \(lead && group && PIPELINE_GROUPS\.some\(g => g\.id === group\)\) commit\(lead, group\)/, "drop targets the chosen group directly");
   assert.match(board, /suppressClick\.current = true/, "the click after a drag never opens the record");
   assert.match(board, /document\.addEventListener\("keydown", trap, true\)/, "PF-A11Y-001: Tab is trapped inside open dialogs");
-  assert.match(board, /\[data-lead-id="\$\{CSS\.escape\(id\)\}"\]`\)\?\.focus\(\)/, "focus returns to the opener card");
+  assert.match(board, /\[data-lead-id="\$\{CSS\.escape\(id\)\}"\]`\)\?\.focus\(\{ preventScroll: true \}\)/, "focus returns to the opener card without moving the page");
   assert.match(styles, /\.scroll\[data-dragging="true"\] \{ scroll-snap-type: none/, "snap does not fight auto-scroll");
 });

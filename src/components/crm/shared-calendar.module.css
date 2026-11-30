@@ -55,8 +55,8 @@
 .slot .eventChip{position:relative;z-index:1;margin-bottom:3px;white-space:normal;word-break:break-word}
 .allDay{font-size:11px;color:var(--cal-muted);padding:5px;border-bottom:1px solid var(--cal-border)}
 .allDay .eventChip{margin:4px 0}
-.modalShade{position:fixed;z-index:95;inset:0;background:rgba(2,7,18,.76);display:grid;place-items:center;padding:16px;overflow-y:auto}
-.modal{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--panel-solid);border:1px solid var(--crm-border);color:var(--cal-ink);border-radius:18px;padding:20px;box-shadow:0 30px 75px rgba(0,0,0,.62)}
+.modalShade{position:fixed;z-index:95;inset:0;background:rgba(2,7,18,.76);display:grid;place-items:center;padding:16px;overflow-y:auto;overscroll-behavior:contain}
+.modal{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;background:var(--panel-solid);border:1px solid var(--crm-border);color:var(--cal-ink);border-radius:18px;padding:20px;box-shadow:0 30px 75px rgba(0,0,0,.62)}
 .modalHead{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-bottom:15px}
 .modalHead h2{font-size:20px;margin:0}
 .form{display:grid;gap:12px}

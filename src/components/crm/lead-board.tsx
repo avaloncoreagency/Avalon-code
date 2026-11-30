@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { Row, Stage } from "@/lib/crm/domain";
 import { PIPELINE_GROUPS, displayedGroup, groupOfStage, moveRequirement, type PipelineGroup, type PipelineGroupId } from "@/lib/crm/pipeline-groups";
 import { pick, type Lang } from "@/lib/i18n";
+import { lockPageScroll, useIsClient } from "@/lib/ui/page-scroll-lock";
 import s from "./lead-board.module.css";
 
 /** Result of a move as reported by the server; `code` carries business-rule refusals (e.g. won_requires_contract). */
@@ -35,6 +37,7 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
   const [target, setTarget] = useState<PipelineGroupId | null>(null);
   const [keyboard, setKeyboard] = useState<{ id: string; group: PipelineGroupId } | null>(null);
   const [lostAsk, setLostAsk] = useState<Row | null>(null);
+  const [savingLost, setSavingLost] = useState(false);
   const [wonBlocked, setWonBlocked] = useState<Row | null>(null);
   const [notice, setNotice] = useState("");
   const [announce, setAnnounce] = useState("");
@@ -42,6 +45,9 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
   const suppressClick = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const inFlight = useRef(new Set<string>());
+  const restoreCardFocus = useRef<string | null>(null);
+  const isClient = useIsClient();
   const labelOf = (id: PipelineGroupId) => groupLabel(PIPELINE_GROUPS.find(g => g.id === id)!);
   const nameOf = (lead: Row) => String(lead.contact || lead.company || t("Sin nombre", "Unnamed"));
 
@@ -66,18 +72,26 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
 
   const save = useCallback(async (lead: Row, group: PipelineGroupId, lossReason?: string) => {
     const id = String(lead.id);
+    if (inFlight.current.has(id)) return false;
+    inFlight.current.add(id);
+    if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.leadId === id) restoreCardFocus.current = id;
     place(id, group);
     setNotice("");
     try {
       await onMove(lead, group, lossReason ? { lossReason } : undefined);
       setAnnounce(t(`${nameOf(lead)} movido a ${labelOf(group)}.`, `${nameOf(lead)} moved to ${labelOf(group)}.`));
+      return true;
     } catch (error) {
+      if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.leadId === id) restoreCardFocus.current = id;
       place(id, null); // revert to the previous column
       const code = (error as MoveError).code;
       if (code === "won_requires_contract") setWonBlocked(lead);
       else setNotice(code === "stale"
         ? t("Otro propietario cambió esta oportunidad. Se recargó el tablero; vuelve a intentarlo.", "Another owner changed this opportunity. The board was reloaded; try again.")
         : t(`No se guardó el cambio de ${nameOf(lead)}: ${(error as Error).message}. La tarjeta volvió a su grupo.`, `The move of ${nameOf(lead)} was not saved: ${(error as Error).message}. The card returned to its group.`));
+      return false;
+    } finally {
+      inFlight.current.delete(id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onMove, lang]);
@@ -85,8 +99,8 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
   /** Single entry point for drag, keyboard and touch moves. Lost asks for the required reason first. */
   const commit = useCallback((lead: Row, group: PipelineGroupId) => {
     const id = String(lead.id);
-    if (pending.has(id) || displayedGroup(lead, pending) === group) return; // one in-flight move per card
-    if (moveRequirement(group) === "loss_reason") { place(id, group); setLostAsk(lead); return; }
+    if (inFlight.current.has(id) || pending.has(id) || displayedGroup(lead, pending) === group) return; // one in-flight move per card
+    if (moveRequirement(group) === "loss_reason") { setNotice(""); place(id, group); setLostAsk(lead); return; }
     void save(lead, group);
   }, [pending, save]);
 
@@ -95,23 +109,43 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
   const dialogRef = useRef<HTMLElement | null>(null);
   const openerId = useRef<string | null>(null);
   const modalLead = lostAsk ?? wonBlocked;
+  useEffect(() => {
+    if (modalLead) return lockPageScroll();
+  }, [modalLead]);
   useLayoutEffect(() => {
     if (modalLead) {
       openerId.current = String(modalLead.id);
-      if (lostAsk) reasonRef.current?.focus();
-      else dialogRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus();
+      if (lostAsk) reasonRef.current?.focus({ preventScroll: true });
+      else dialogRef.current?.querySelector<HTMLElement>("button, a[href]")?.focus({ preventScroll: true });
       return;
     }
     const id = openerId.current;
     openerId.current = null;
-    if (id) document.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"]`)?.focus();
-  }, [modalLead, lostAsk]);
+    if (id) document.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }, [modalLead, lostAsk, isClient]);
+  // Moving between columns remounts the card. Keep keyboard users on that same opportunity.
+  useLayoutEffect(() => {
+    const id = restoreCardFocus.current;
+    if (!id || modalLead) return;
+    document.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    restoreCardFocus.current = null;
+  }, [pending, modalLead]);
+  useEffect(() => {
+    const board = scrollRef.current;
+    if (!keyboard || !board) return;
+    const column = board.querySelector<HTMLElement>(`[data-kanban-group="${keyboard.group}"]`);
+    if (!column) return;
+    // Reveal only the horizontal destination; scrolling a tall column into view can move the entire page.
+    const viewport = board.getBoundingClientRect(), target = column.getBoundingClientRect();
+    if (target.left < viewport.left) board.scrollLeft += target.left - viewport.left;
+    else if (target.right > viewport.right) board.scrollLeft += target.right - viewport.right;
+  }, [keyboard]);
   useEffect(() => {
     if (!modalLead) return;
     const trap = (event: globalThis.KeyboardEvent) => {
       const dialog = dialogRef.current;
       if (event.key !== "Tab" || !dialog) return;
-      const items = [...dialog.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")];
+      const items = [...dialog.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), [tabindex]:not([tabindex='-1'])")].filter(item => item.getClientRects().length > 0);
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
       const inside = dialog.contains(document.activeElement);
@@ -174,6 +208,8 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", key);
+      if (dragRef.current?.timer) window.clearTimeout(dragRef.current.timer);
+      dragRef.current = null;
     };
   }, []);
 
@@ -212,7 +248,7 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
   }, [active]);
 
   function pointerDown(event: ReactPointerEvent<HTMLElement>, lead: Row) {
-    if (busy || event.button !== 0 || dragRef.current || pending.has(String(lead.id))) return;
+    if (busy || event.button !== 0 || dragRef.current || inFlight.current.has(String(lead.id)) || pending.has(String(lead.id))) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const touch = event.pointerType === "touch";
     const next: Drag = { id: String(lead.id), pointerId: event.pointerId, touch, startX: event.clientX, startY: event.clientY,
@@ -283,7 +319,8 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
         aria-pressed={keyboard?.id === id ? true : undefined}
         data-lead-id={id}
         data-dragging={drag?.active && drag.id === id ? "true" : undefined}
-        data-saving={pending.has(id) && !lostAsk ? "true" : undefined}
+        data-saving={pending.has(id) && (!lostAsk || savingLost) ? "true" : undefined}
+        aria-busy={pending.has(id) && (!lostAsk || savingLost) ? true : undefined}
         data-picked={keyboard?.id === id ? "true" : undefined}
         onPointerDown={event => pointerDown(event, lead)}
         onClick={() => { if (suppressClick.current || drag?.active) return; onDetail(lead); }}
@@ -304,10 +341,10 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
         <h2>{t("Pipeline", "Pipeline")}</h2>
         <p>{t(`${total} oportunidades · ${leads.length} en la página ${page + 1}`, `${total} opportunities · ${leads.length} on page ${page + 1}`)}</p>
       </div>
-      <p id="lead-board-help" className={s.srOnly}>{t("Toca o pulsa Intro para abrir la ficha. Arrastra la tarjeta (en móvil, mantén pulsado) o pulsa Espacio y usa las flechas para cambiar de grupo.",
+      <p id="lead-board-help" className={s.guide}>{t("Toca o pulsa Intro para abrir la ficha. Arrastra la tarjeta (en móvil, mantén pulsado) o pulsa Espacio y usa las flechas para cambiar de grupo.",
         "Tap or press Enter to open the record. Drag the card (on mobile, press and hold) or press Space and use the arrows to change group.")}</p>
       <p className={s.srOnly} aria-live="polite">{announce}</p>
-      {notice && <p className={s.notice} role="alert">{notice}</p>}
+      {notice && !lostAsk && <p className={s.notice} role="alert">{notice}</p>}
       <div ref={scrollRef} className={s.scroll} data-dragging={drag?.active ? "true" : undefined} role="region" tabIndex={-1}
         aria-label={t("Columnas del pipeline", "Pipeline columns")}>
         <div className={s.board}>
@@ -344,32 +381,36 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
       <p className={s.footnote}>{t("Hasta 50 registros por página; los conteos son de esta página. Cerrar una oportunidad no crea un cliente ni una venta automáticamente.",
         "Up to 50 records per page; counts are for this page. Closing an opportunity never creates a client or a sale automatically.")}</p>
 
-      {lostAsk && (
-        <div className={s.scrim} onClick={event => { if (event.target === event.currentTarget) { place(String(lostAsk.id), null); setLostAsk(null); } }}>
-          <form ref={el => { dialogRef.current = el; }} className={s.dialog} role="dialog" aria-modal="true" aria-labelledby="lost-title"
-            onSubmit={event => {
+      {isClient && lostAsk && createPortal(
+        <div className={s.scrim} onClick={event => { if (event.target === event.currentTarget && !inFlight.current.has(String(lostAsk.id))) { place(String(lostAsk.id), null); setLostAsk(null); } }}>
+          <form ref={el => { dialogRef.current = el; }} className={s.dialog} role="dialog" aria-modal="true" aria-labelledby="lost-title" aria-describedby="lost-help" aria-busy={savingLost}
+            onSubmit={async event => {
               event.preventDefault();
               const reason = (reasonRef.current?.value ?? "").trim();
-              if (!reason) return;
-              const lead = lostAsk;
-              setLostAsk(null);
-              void save(lead, "lost", reason.slice(0, 1000));
+              const lead = leads.find(item => String(item.id) === String(lostAsk.id)) ?? lostAsk;
+              if (!reason || inFlight.current.has(String(lead.id))) return;
+              setSavingLost(true);
+              const saved = await save(lead, "lost", reason.slice(0, 1000));
+              setSavingLost(false);
+              if (saved) setLostAsk(null);
             }}
-            onKeyDown={event => { if (event.key === "Escape") { place(String(lostAsk.id), null); setLostAsk(null); } }}>
+            onKeyDown={event => { if (event.key === "Escape" && !inFlight.current.has(String(lostAsk.id))) { event.preventDefault(); place(String(lostAsk.id), null); setLostAsk(null); } }}>
             <h3 id="lost-title">{t(`Mover ${nameOf(lostAsk)} a Perdido`, `Move ${nameOf(lostAsk)} to Lost`)}</h3>
             <label>{t("Motivo de pérdida (obligatorio)", "Loss reason (required)")}
-              <textarea ref={reasonRef} required maxLength={1000} rows={3} defaultValue={String(lostAsk.loss_reason ?? "")} />
+              <textarea ref={reasonRef} required readOnly={savingLost} maxLength={1000} rows={3} defaultValue={String(lostAsk.loss_reason ?? "")} />
             </label>
-            <p className={s.hint}>{t("El historial y los datos comerciales se conservan. Podrás recuperarla arrastrándola a otro grupo.", "History and commercial data are kept. You can recover it by dragging it to another group.")}</p>
+            <p id="lost-help" className={s.hint}>{t("El historial y los datos comerciales se conservan. Podrás recuperarla arrastrándola a otro grupo.", "History and commercial data are kept. You can recover it by dragging it to another group.")}</p>
+            {notice && <p className={s.notice} role="alert">{notice}</p>}
+            {savingLost && <p role="status">{t("Guardando el motivo y el cambio de etapa…", "Saving the reason and stage change…")}</p>}
             <div className={s.dialogActions}>
-              <button type="button" onClick={() => { place(String(lostAsk.id), null); setLostAsk(null); }}>{t("Cancelar", "Cancel")}</button>
-              <button type="submit" data-primary="true">{t("Mover a Perdido", "Move to Lost")}</button>
+              <button type="button" disabled={savingLost} onClick={() => { if (!inFlight.current.has(String(lostAsk.id))) { place(String(lostAsk.id), null); setLostAsk(null); } }}>{t("Cancelar", "Cancel")}</button>
+              <button type="submit" disabled={savingLost} data-primary="true">{savingLost ? t("Guardando…", "Saving…") : t("Mover a Perdido", "Move to Lost")}</button>
             </div>
           </form>
-        </div>
+        </div>, document.body
       )}
 
-      {wonBlocked && (
+      {isClient && wonBlocked && createPortal(
         <div className={s.scrim} onClick={event => { if (event.target === event.currentTarget) setWonBlocked(null); }}>
           <div ref={el => { dialogRef.current = el; }} className={s.dialog} role="alertdialog" aria-modal="true" aria-labelledby="won-title" aria-describedby="won-body"
             onKeyDown={event => { if (event.key === "Escape") setWonBlocked(null); }}>
@@ -382,7 +423,7 @@ export function LeadBoard({ lang = "es", leads, total, page, busy, onDetail, onM
               <Link data-primary="true" href={`/admin/workspace/crm/sales/new?lead=${encodeURIComponent(String(wonBlocked.id))}`}>{t("Registrar venta", "Record sale")}</Link>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </section>
   );

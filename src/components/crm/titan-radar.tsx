@@ -73,6 +73,8 @@ export function TitanRadar({ onChanged }: { onChanged?: () => void }) {
   const [onlyZone, setOnlyZone] = useState(false);
   const [places, setPlaces] = useState<RadarBusiness[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const existingLeadRef = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
   const [lastSearch, setLastSearch] = useState<{ at: string; found: number; inserted: number; updated: number; runId: string | null } | null>(null);
   // Results of ONE search (run_id) instead of the whole accumulated inbox; null = everything.
@@ -341,6 +343,17 @@ export function TitanRadar({ onChanged }: { onChanged?: () => void }) {
   }
 
   const current = places.find(p => p.id === selected) ?? null;
+  const duplicateInSheet = Boolean(current && existingLead?.prospectId === current.id);
+  useEffect(() => {
+    if (!duplicateInSheet) return;
+    // The mobile sheet covers the page below it. Keep the recovery action in that same visible surface.
+    existingLeadRef.current?.focus({ preventScroll: true });
+    sheetRef.current?.scrollTo({ top: 0, behavior: "auto" });
+  }, [duplicateInSheet, existingLead]);
+  const duplicateNotice = existingLead && <div ref={existingLeadRef} tabIndex={-1} className={`${s.hint} ${s.existingLead}`} role="status" data-testid="radar-existing-lead">
+    <span>Lead existente: <a href={`/admin/workspace/crm/leads?lead=${existingLead.id}`}>{existingLead.company}</a></span>
+    <button type="button" disabled={busy} onClick={() => void act(existingLead.prospectId, { op: "link" }, `Vinculado a «${existingLead.company}». No se creó un lead duplicado.`)}>Vincular al lead existente</button>
+  </div>;
   const currentPreliminary = current ? isPreliminary(current) : false;
   const best = visible.filter(p => (effective(p) ?? 0) >= 3 && !p.do_not_contact && p.status !== "rejected").sort((a, b) => (effective(b) ?? 0) - (effective(a) ?? 0)).slice(0, 5);
 
@@ -391,11 +404,8 @@ export function TitanRadar({ onChanged }: { onChanged?: () => void }) {
       {placesProvider === "missing" && <p className={s.hint} role="status">
         Para descubrir nuevos negocios hace falta conectar Geoapify Free en Vercel (AVALON_GEOAPIFY_PLACES_KEY). La bandeja y los leads existentes siguen disponibles.
       </p>}
-      {error && <p className={s.error} role="alert">{error}</p>}
-      {existingLead && <p className={s.hint} role="status" data-testid="radar-existing-lead">
-        Lead existente: <a href={`/admin/workspace/crm/leads?lead=${existingLead.id}`}>{existingLead.company}</a>{" "}
-        <button type="button" disabled={busy} onClick={() => void act(existingLead.prospectId, { op: "link" }, `Vinculado a «${existingLead.company}». No se creó un lead duplicado.`)}>Vincular al lead existente</button>
-      </p>}
+      {error && !duplicateInSheet && <p className={s.error} role="alert">{error}</p>}
+      {!current && duplicateNotice}
       {notice && <div className={s.ok} role="status">{notice}{createdLeadId && <>{" "}<Link href={`/admin/workspace/crm/leads?lead=${createdLeadId}`}>Abrir tarjeta en pipeline</Link></>}</div>}
 
       {externalEnabled && <RadarAutoResearch revision={lastSearch?.at ?? ""} onChanged={() => { void load(); onChanged?.(); }} />}
@@ -491,9 +501,10 @@ export function TitanRadar({ onChanged }: { onChanged?: () => void }) {
         })}</ul>}
       </section>
 
-      {current && <aside className={s.sheet} role="dialog" aria-modal="false" aria-labelledby="sheet-title">
+      {current && <aside ref={sheetRef} className={s.sheet} role="dialog" aria-modal="false" aria-labelledby="sheet-title">
         <header><div><h3 id="sheet-title">{current.company}</h3><p className={s.muted}>{[current.industry, current.location].filter(Boolean).join(" · ")}</p></div>
           <button type="button" className={s.close} onClick={() => setSelected(null)} aria-label="Cerrar ficha">✕</button></header>
+        {duplicateInSheet && <>{error && <p className={s.error} role="alert">{error}</p>}{duplicateNotice}</>}
         <p className={s.tierBig} style={{ color: tierStyle(effective(current)).color }}>{tierStyle(effective(current)).label}{current.stars_override ? " (ajuste manual)" : currentPreliminary ? " (preliminar)" : ""} · Evidencia {CONFIDENCE[current.confidence]}</p>
         <details open><summary>¿Por qué tiene esta calificación?</summary><ul>{current.stars_reasons.map(r => <li key={r}>{r}</li>)}{current.stars_override && <li>Ajuste manual: {current.override_reason}</li>}</ul></details>
         <dl className={s.facts}>
