@@ -14,7 +14,9 @@ export default async function DevDashboard() {
   const lang = await getLang();
   const t = (es: string, en: string) => pick(lang,es,en);
   const [data, products, reviews, catalog, activity] = await Promise.all([
-    snapshot().catch(() => null), countRows(supabase,"os_projects"), countRows(supabase,"os_source_reviews"), countRows(supabase,"os_dev_catalog"),
+    snapshot().catch(() => null), countRows(supabase,"os_projects"),
+    supabase.from("os_source_reviews").select("version_id", { count: "exact" }).range(0, 0),
+    countRows(supabase,"os_dev_catalog"),
     loadRecordedActivity(supabase, Date.now()),
   ]);
   const label = (status?: string) => status === "VERIFIED" ? t("Verificado","Verified") : status === "STALE" ? t("Desactualizado","Stale") : t("Desconocido","Unknown");
@@ -38,7 +40,7 @@ export default async function DevDashboard() {
     </section>
     <div className={s.grid}>
       {[[t("Productos registrados","Registered products"),products.count,"source"],
-        [t("Versiones con revisión de fuente","Source-reviewed versions"),reviews.count,"source"],
+        [t("Versiones con revisión de fuente","Source-reviewed versions"),reviews.error ? null : reviews.count,"source"],
         [t("Recursos del catálogo","Catalog resources"),catalog.count,"superpowers"]].map(([title,count,section]) =>
         <section className={s.card} key={title}><h2>{title}</h2><p className={s.metric}>{count ?? "N/D"}</p>{count === null && <p role="status" className={s.meta}>{t("No se pudo consultar este total.", "This total could not be read.")}</p>}<Link className={s.link} href={`${DEV_MODE}/${section}`}>{t("Abrir","Open")}</Link></section>)}
     </div>

@@ -76,6 +76,9 @@ test('AGENT PORTAL: above Configuración, owns invitations and agent management'
   assert.match(text, new RegExp(`${SIGNER} · Cofundador \\| Avalon Core Agency`));
   await page.frameLocator('iframe[data-preview="invite"]').getByText(`${SIGNER} te ha enviado una invitación`, { exact: false }).waitFor();
   await page.frameLocator('iframe[data-preview="invite"]').getByText('ACTIVAR MI CUENTA').waitFor();
+  const logo = page.frameLocator('iframe[data-preview="invite"]').getByRole('img', { name: 'Avalon Core Agency', exact: true });
+  assert.match(await logo.getAttribute('src'), /^data:image\/png;base64,/, 'illustrative logo uses the existing embedded asset');
+  assert.ok(await logo.evaluate(async image => { await image.decode(); return image.naturalWidth; }) > 0, 'illustrative logo decodes inside the opaque sandbox');
   await page.screenshot({ path: `${DIR}/agent-portal-1440.png`, fullPage: true });
   await page.screenshot({ path: `${DIR}/agent-portal-sidebar-1440.png` });
   await page.locator('iframe[data-preview="invite"]').scrollIntoViewIfNeeded();

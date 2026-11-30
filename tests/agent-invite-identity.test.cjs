@@ -35,6 +35,7 @@ async function panel(row, options = {}) {
       signerForUser: async (_db, id) => { assert.equal(id, OWNER); return { name: 'Owner QA', title: 'CEO' }; },
     },
     '@/lib/comms/email': { renderAgentInvite: ({ inviter }) => { previews++; return { subject: `Invitation from ${inviter.name}`, html: '<p>Synthetic illustration</p>' }; } },
+    '@/lib/comms/email-preview': { inlineEmailPreviewLogo: async html => { if (options.previewError) throw new Error('asset unavailable'); return html; } },
     './invite-actions': { updateInviteSender: async () => assert.fail('rendering must not save or send') },
   });
   const html = renderToStaticMarkup(await AgentInvitationPanel({ supabase: {}, userId: OWNER, lang: options.lang ?? 'es', status: options.status }));
@@ -83,6 +84,13 @@ test('preview explains the template and signature boundary in both languages', a
   assert.match(en.html, /Illustrative invitation preview/);
   assert.match(en.html, /its signature and sender may differ/);
   assert.match(en.html, /No invitation is sent here/);
+});
+
+test('preview asset failures leave sender identity available and report the illustration as unavailable', async () => {
+  const { html } = await panel(senderRow(), { previewError:true });
+  assert.match(html,/sender@example\.invalid/);
+  assert.match(html,/No se pudo cargar la vista ilustrativa/);
+  assert.doesNotMatch(html,/<iframe/);
 });
 
 function action(options = {}) {

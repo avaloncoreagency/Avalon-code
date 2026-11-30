@@ -22,6 +22,32 @@ function load(path, mocks) {
 }
 const Link = ({ children, ...props }) => React.createElement('a',props,children);
 
+test('Dev Mode counts source reviews by their real primary key and separates zero from read failure', async () => {
+  for (const [count,error] of [[0,null],[2,null],[null,{code:'unavailable'}]]) {
+    let reads = 0;
+    const supabase = {from:table => {
+      assert.equal(table,'os_source_reviews');
+      return {select:(column,options) => {
+        assert.equal(column,'version_id');
+        assert.deepEqual(options,{count:'exact'});
+        return {range:async (from,to) => { assert.deepEqual([from,to],[0,0]); reads++; return {count,error}; }};
+      }};
+    }};
+    const {default:Dashboard} = load('src/app/admin/settings/dev-mode/page.tsx', {
+      'next/link':Link, '@/lib/auth/session':{requireOwner:async () => ({supabase})},
+      '@/lib/dev-bridge/runtime':{snapshot:async () => null}, '@/lib/dev-bridge/core':{freshness:() => assert.fail('No provider snapshot')},
+      '@/lib/os/data':{countRows:async (_db,table) => {assert.ok(['os_projects','os_dev_catalog'].includes(table)); return {count:1,error:null};}},
+      '@/lib/dev-mode/registry':registry, '@/lib/i18n-server':{getLang:async () => 'en'}, '@/lib/i18n':i18n,
+      './recorded-activity':{loadRecordedActivity:async () => [],RecordedActivity:() => null}, './dev-mode.module.css':{},
+    });
+    const html = renderToStaticMarkup(await Dashboard());
+    const card = html.split('<h2>Source-reviewed versions</h2>')[1].split('</section>')[0];
+    assert.equal(reads,1);
+    if (error) { assert.match(card,/N\/D/); assert.match(card,/This total could not be read/); }
+    else { assert.ok(card.includes(`<p>${count}</p>`)); assert.doesNotMatch(card,/N\/D|could not be read/); }
+  }
+});
+
 test('Dev Mode navigation keeps legacy bridge and ledger routes inside Bridges without prefix collisions', () => {
   const cases = [
     [registry.DEV_MODE,'overview'], [registry.DEV_MODE+'/','overview'],
