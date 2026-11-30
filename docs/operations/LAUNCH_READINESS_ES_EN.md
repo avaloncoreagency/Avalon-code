@@ -162,5 +162,11 @@ Las pruebas se ejecutaron **en local** sobre `b7c2aa7` con PostgreSQL (PGlite) y
 |---|---|---|---|---|---|---|---|---|
 | — | — | Sin defectos nuevos abiertos por Claude en este ciclo | — | — | — | `b7c2aa7` | — | — |
 
+**Revisión de coherencia documental (2026-11-30).** Se revisaron los kits `docs/client-operations/**` (welcome-delivery-v1, manuales, puertas de aceptación) frente al comportamiento del candidato.
+
+Ninguno introduce SLA, garantías, renovaciones automáticas, tasas, impuestos ni condiciones de pago no aprobadas; todos remiten al contrato firmado.
+
+Única nota para los propietarios (no es un defecto): en suscripciones, la renovación es **manual por defecto**. La opción «automática» solo debe elegirse si el contrato firmado contiene esa cláusula aprobada. El kit dice «sin renovaciones automáticas» y eso sigue siendo cierto mientras no se apruebe la cláusula.
+
 Defectos conocidos que ya están en manos de Codex (referencia, no duplicar):
 - Desbordamiento de cotizaciones a 320 px y aviso de contrato firmado en `sales.browser.cjs:806` (registrados por Codex en #304 el 2026-11-28 sobre #369; su estado en #371 lo verifica Codex).
