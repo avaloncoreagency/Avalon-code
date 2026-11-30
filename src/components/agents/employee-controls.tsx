@@ -107,11 +107,12 @@ export function EmployeeControls({ id, name, email, access, lang, saveAction, re
           <p>{text("Acceso al portal: activo", "Portal access: active")}</p>
           <p className={s.muted}>{text("Para revocar el acceso, usa Eliminar del equipo y completa las dos confirmaciones.",
             "To revoke access, use Remove from team and complete both confirmations.")}</p>
-        </div> : <label className={s.field}>{text("Acceso al portal", "Portal access")}
-          <select name="active" value={draft.active ? "yes" : "no"} onChange={event => setDraft({ ...draft, active: event.target.value === "yes", activationReviewed: false })}>
+        </div> : <div className={s.field}>
+          <label htmlFor={`employee-access-${id}`}>{text("Acceso al portal", "Portal access")}</label>
+          <select id={`employee-access-${id}`} name="active" value={draft.active ? "yes" : "no"} onChange={event => setDraft({ ...draft, active: event.target.value === "yes", activationReviewed: false })}>
             <option value="no">{text("Sin acceso", "No access")}</option><option value="yes">{text("Activo", "Active")}</option>
           </select>
-        </label>}
+        </div>}
         <label className={s.field}>{text("Cargo (no concede permisos por sí solo)", "Job title (does not grant permissions by itself)")}
           <select name="job_title" value={draft.jobTitle} onChange={event => setDraft({ ...draft, jobTitle: event.target.value })}>
             {JOB_TITLES.map(([value, label]) => <option key={value} value={value}>{lang === "es" ? label : TITLE_EN[value]}</option>)}
