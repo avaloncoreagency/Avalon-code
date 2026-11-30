@@ -56,9 +56,9 @@
 .logoutForm { margin: 0; }
 .logoutForm .navItem:hover { color: var(--danger); }
 
-.shell[data-collapsed="true"] .brandText,
-.shell[data-collapsed="true"] .navLabel,
-.shell[data-collapsed="true"] .navGroup { display: none; }
+.shell[data-collapsed="true"] .sidebar .brandText,
+.shell[data-collapsed="true"] .sidebar .navLabel,
+.shell[data-collapsed="true"] .sidebar .navGroup { display: none; }
 .shell[data-collapsed="true"] .brandRow { flex-direction: column; }
 .shell[data-collapsed="true"] .navItem { justify-content: center; padding: 9px; }
 .shell[data-collapsed="true"] .sidebar { padding-inline: 10px; }
@@ -223,7 +223,7 @@
   }
   .shell[data-drawer="open"] .sidebar { transform: none; }
   .shell[data-drawer="open"] .scrim { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(2, 4, 12, 0.6); }
-  .shell[data-collapsed="true"] .brandText, .shell[data-collapsed="true"] .navLabel, .shell[data-collapsed="true"] .navGroup { display: initial; }
+  .shell[data-collapsed="true"] .sidebar .brandText, .shell[data-collapsed="true"] .sidebar .navLabel, .shell[data-collapsed="true"] .sidebar .navGroup { display: initial; }
   .shell[data-collapsed="true"] .brandRow { flex-direction: row; }
   .shell[data-collapsed="true"] .navItem { justify-content: flex-start; padding: 9px 12px; }
   .collapse { display: none; }
@@ -272,6 +272,8 @@ a.kpi:hover { border-color:var(--accent, #6fe3ff); }
   .profileButton { min-height: 44px; min-width: 44px; justify-content: center; padding: 4px; }
   .avatar { width: 32px; height: 32px; }
   .content { padding: 14px 12px 22px; }
+  /* Keep editable controls readable and avoid the iPhone focus zoom. */
+  .content :is(input, select, textarea) { font-size: 1rem; }
   .hero { padding: 18px 16px; border-radius: 16px; }
   .hero h1 { font-size: clamp(24px, 7vw, 32px); line-height: 1.18; }
   .hero p { font-size: 13px; line-height: 1.55; }
@@ -336,6 +338,7 @@ a.kpi:hover { border-color:var(--accent, #6fe3ff); }
 /* Spatial Luxury motion (2026-11-03): depth on hover, staggered entrance; transform/opacity only. */
 .kpi, .card { transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .kpi:hover, .card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.32); }
+@media (hover: none) { .kpi:hover, .card:hover, .moduleCard:hover { transform: none; } }
 .kpis > * { animation: avalon-enter 0.5s var(--ease) both; }
 .kpis > *:nth-child(2) { animation-delay: 0.05s; } .kpis > *:nth-child(3) { animation-delay: 0.1s; } .kpis > *:nth-child(4) { animation-delay: 0.15s; }
 .moduleCard { transition: transform var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }

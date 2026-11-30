@@ -1,11 +1,13 @@
 "use client";
 import { authorDisplayName } from "@/lib/identity/owners";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import s from "@/components/sales/sales.module.css";
 import w from "./quotes.module.css";
 import { hasChatbotCatalogEntry, proposedChatbotLine } from "@/lib/quotes/chatbot-catalog";
 import { ServiceStudio, type StudioResult } from "./service-studio";
+import { ERROR_TEXT } from "@/lib/quotes/text";
 import {
   BILLING_MODELS, SETTLEMENTS, formatUsd, quoteTotals, validateQuote,
   type BillingModel, type QuoteCommission, type QuoteContent, type QuoteInternal, type QuoteLine,
@@ -16,7 +18,7 @@ export type CatalogItem = { code: string; name: string; deliverables: string; bi
 type Props = {
   lang: "es" | "en";
   mode: "create" | "revise";
-  action: (form: FormData) => void | Promise<void>;
+  action: (form: FormData) => void | { error: string } | Promise<void | { error: string }>;
   hidden: Record<string, string>;
   initial: QuoteContent;
   employee?: boolean;
@@ -37,9 +39,35 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
   const [c, setC] = useState<QuoteContent>(initial);
   const [internal, setInternal] = useState<QuoteInternal>(initialInternal);
   const [note, setNote] = useState("");
-  // Unsaved-changes guard: warn before leaving once anything was edited; submitting the form clears it.
-  const [dirty, setDirty] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const focusStep = useRef(false);
+  const [saveState, saveAction, pending] = useActionState<{ error: string | null }, FormData>(async (_state, form) => {
+    try {
+      const result = await action(form);
+      return { error: result?.error ?? null };
+    } catch (error) {
+      // Authentication redirects and Next navigation must still be handled by the framework.
+      unstable_rethrow(error);
+      return { error: "save" };
+    }
+  }, { error: null });
+  // Compare actual draft values: button-driven service additions/removals also leave unsaved changes.
+  const dirty = useMemo(() => JSON.stringify(c) !== JSON.stringify(initial)
+    || JSON.stringify(internal) !== JSON.stringify(initialInternal) || note !== "", [c, initial, internal, initialInternal, note]);
   const submitting = useRef(false);
+  useEffect(() => {
+    if (!pending) submitting.current = false;
+    if (!pending && saveState.error) feedbackRef.current?.focus();
+  }, [pending, saveState]);
+  useEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    formRef.current?.querySelector<HTMLElement>("fieldset[data-quote-step] legend")?.focus({ preventScroll: true });
+    formRef.current?.scrollIntoView({ block: "start", behavior: "auto" });
+    formRef.current?.querySelector<HTMLElement>('[aria-current="step"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+  }, [step]);
+  const changeStep = (next: number) => { if (next !== step) { focusStep.current = true; setStep(next); } };
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { if (!submitting.current) { e.preventDefault(); e.returnValue = ""; } };
@@ -76,7 +104,26 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
     "commission.baseNote": t("Describe la otra base de cálculo", "Describe the other calculation base"),
     "commission.kind": t("Tipo de acuerdo variable no válido", "Invalid variable agreement type"), "commission.effectiveDate": t("Fecha efectiva no válida", "Invalid effective date"),
     "commission.durationMonths": t("Duración entre 1 y 120 meses", "Duration between 1 and 120 months"), "lines.zero": t("Los importes suman cero", "Amounts add up to zero"),
-  } as Record<string, string>)[e] ?? (e.startsWith("lines.") ? t("Revisa el concepto ", "Check item ") + (Number(e.split(".")[1]) + 1) + ` (${e.split(".")[2] ?? ""})` : e);
+    "commission.attributionWindowDays": t("Ventana de atribución entre 1 y 730 días", "Attribution window between 1 and 730 days"),
+    "commission.settlement": t("Frecuencia de liquidación", "Settlement frequency"),
+    "commission.base": t("Base de cálculo de la comisión", "Commission calculation base"),
+    lines: t("Revisa los servicios (máximo 30 conceptos)", "Review services (maximum 30 items)"),
+  } as Record<string, string>)[e] ?? (e.startsWith("lines.") ? t("Concepto ", "Item ") + (Number(e.split(".")[1]) + 1) + ": " + ({
+    name: t("escribe el nombre", "enter a name"), unitPrice: t("indica un precio válido con hasta 2 decimales", "enter a valid price with up to 2 decimals"),
+    qty: t("indica una cantidad entre 1 y 999", "enter a quantity between 1 and 999"), kind: t("selecciona el tipo de cobro", "choose the billing type"),
+    description: t("acorta la descripción a 1000 caracteres", "shorten the description to 1,000 characters"), code: t("revisa el servicio del catálogo", "check the catalog service"),
+  } as Record<string, string>)[e.split(".")[2]] : t("Revisa este dato de la cotización", "Review this quote field"));
+  const errorStep = (error: string) => Math.max(0, stepErrors.slice(0, 4).findIndex(list => list.includes(error)));
+  const stepHints = [
+    t("Confirma a quién va dirigida y hasta cuándo es válida.", "Confirm who the proposal is for and how long it is valid."),
+    t("Añade los servicios y revisa sus precios. Puedes volver a este paso en cualquier momento.", "Add services and check their prices. You can return to this step at any time."),
+    t("Elige cómo se cobrará. El modelo debe coincidir con los servicios de la propuesta.", "Choose how to bill. The model must match the proposal's services."),
+    t("Explica qué entregarás, los tiempos y lo que necesitas del cliente.", "Explain what you will deliver, the timeline and what you need from the client."),
+    t("Revisa el resumen. Guardar conserva tus cambios; todavía no se envía al cliente.", "Review the summary. Saving keeps your changes; it is not sent to the client yet."),
+  ];
+  const saveError = saveState.error && (saveState.error === "crm_forbidden" || saveState.error === "denied"
+    ? ["No tienes permiso para guardar esta cotización.", "You are not allowed to save this quote."] as const
+    : Object.hasOwn(ERROR_TEXT, saveState.error) ? ERROR_TEXT[saveState.error] : ERROR_TEXT.save);
 
   const addCatalog = (item: CatalogItem) => {
     const monthly = item.billing === "monthly";
@@ -92,20 +139,29 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
   );
 
   return (
-    <form action={action} className={s.form} aria-describedby="quote-steps" data-dirty={dirty ? "" : undefined}
-      onChange={() => setDirty(true)} onSubmit={() => { submitting.current = true; }}>
+    <form ref={formRef} action={saveAction} className={`${s.form} ${w.wizard}`} aria-describedby="quote-steps" data-dirty={dirty ? "" : undefined} aria-busy={pending}
+      onSubmit={event => {
+        if (submitting.current || pending) { event.preventDefault(); return; }
+        if (step !== 4 || errors.length > 0) { event.preventDefault(); changeStep(4); return; }
+        submitting.current = true;
+      }}>
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <input type="hidden" name="content" value={JSON.stringify(c)} />
       <input type="hidden" name="internal" value={JSON.stringify(internal)} />
+      {saveError && <div ref={feedbackRef} tabIndex={-1} role="alert" className={s.flash} data-tone="error">
+        <div>{t(...saveError)} <strong>{t("Tus cambios siguen aquí. Revísalos y vuelve a guardar.", "Your changes are still here. Review them and save again.")}</strong></div>
+      </div>}
+      <fieldset className={w.editor} disabled={pending}>
 
       <ol id="quote-steps" className={w.steps} aria-label={t("Pasos de la cotización", "Quote steps")}>
         {steps.map((name, i) => (
-          <li key={name}><button type="button" onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined} data-done={i < 4 && stepErrors[i].length === 0}>
+          <li key={name}><button type="button" onClick={() => changeStep(i)} aria-current={step === i ? "step" : undefined} data-done={i < 4 && stepErrors[i].length === 0}>
             <span>{i + 1}</span>{name}</button></li>
         ))}
       </ol>
+      <p className={w.stepHelp} aria-live="polite"><strong>{t("Paso", "Step")} {step + 1} / {steps.length}</strong> · {stepHints[step]}</p>
 
-      {step === 0 && <fieldset className={s.fieldset}><legend>{steps[0]}</legend>
+      {step === 0 && <fieldset className={s.fieldset} data-quote-step><legend tabIndex={-1}>{steps[0]}</legend>
         <label className={s.field}>{t("Título de la propuesta", "Proposal title")}<input value={c.title} maxLength={200} required onChange={e => set("title", e.target.value)} /></label>
         <div className={s.row}>
           <label className={s.field}>{t("Empresa", "Company")}<input value={c.client.company} maxLength={200} onChange={e => set("client", { ...c.client, company: e.target.value })} /></label>
@@ -129,7 +185,7 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
         <label className={s.field}>{t("Responsable comercial (aparece como contacto)", "Account owner (shown as contact)")}<input value={authorDisplayName(c.seller, "")} maxLength={200} onChange={e => set("seller", e.target.value)} /></label>
       </fieldset>}
 
-      {step === 1 && <fieldset className={s.fieldset}><legend>{steps[1]}</legend>
+      {step === 1 && <fieldset className={s.fieldset} data-quote-step><legend tabIndex={-1}>{steps[1]}</legend>
         <p className={w.hint}>{t("Elige servicios del catálogo o agrega un concepto personalizado. Solo se precarga un precio si el catálogo lo tiene aprobado; si no, escríbelo tú.", "Pick catalog services or add a custom item. A price is prefilled only when the catalog has an approved one; otherwise type it in.")}</p>
         <ServiceStudio lang={lang} catalog={catalog.map(item => ({ code: item.code, name: item.name, suggested_price: item.billing === "monthly" ? item.approvedMonthly : item.approvedPrice }))} onAdd={addStudio} />
         <div className={w.catalog} role="group" aria-label={t("Catálogo de servicios", "Service catalog")}>
@@ -158,7 +214,7 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
         ))}
       </fieldset>}
 
-      {step === 2 && <fieldset className={s.fieldset}><legend>{steps[2]}</legend>
+      {step === 2 && <fieldset className={s.fieldset} data-quote-step><legend tabIndex={-1}>{steps[2]}</legend>
         <div className={s.choice} role="radiogroup" aria-label={steps[2]}>
           {BILLING_MODELS.map(m => <label key={m}><input type="radio" name="model-choice" checked={c.model === m} onChange={() => setModel(m)} />
             {{ fixed: t("Precio fijo", "Fixed price"), monthly: t("Suscripción mensual", "Monthly subscription"), commission: t("Porcentaje o comisión (variable)", "Percentage or commission (variable)"), hybrid: t("Híbrido", "Hybrid") }[m]}</label>)}
@@ -201,7 +257,7 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
         {area("thirdPartyCosts", "Costos de terceros pagados por el cliente (publicidad, licencias…)", "Third-party costs paid by the client (ads, licenses…)", t("Nunca se suman como ingreso de Avalon.", "Never counted as Avalon revenue."))}
       </fieldset>}
 
-      {step === 3 && <fieldset className={s.fieldset}><legend>{steps[3]}</legend>
+      {step === 3 && <fieldset className={s.fieldset} data-quote-step><legend tabIndex={-1}>{steps[3]}</legend>
         {area("objectives", "Objetivos del cliente", "Client objectives")}
         {area("problem", "Situación actual / problema", "Current situation / problem")}
         {area("solution", "Solución propuesta (obligatoria)", "Proposed solution (required)")}
@@ -222,10 +278,10 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
         </details>}
       </fieldset>}
 
-      {step === 4 && <fieldset className={s.fieldset}><legend>{steps[4]}</legend>
+      {step === 4 && <fieldset className={s.fieldset} data-quote-step><legend tabIndex={-1}>{steps[4]}</legend>
         {errors.length ? <div className={s.flash} data-tone="warn" role="alert"><div>
           <strong>{t("Antes de guardar, corrige:", "Before saving, fix:")}</strong>
-          <ul>{errors.map(e => <li key={e}>{label(e)}</li>)}</ul></div></div>
+          <ul className={w.errorList}>{errors.map(e => <li key={e}><button type="button" className={w.errorLink} onClick={() => changeStep(errorStep(e))}>{label(e)} · {steps[errorStep(e)]}</button></li>)}</ul></div></div>
           : <p className={s.flash} data-tone="ok" role="status">{t("Todo listo. Al guardar se crea una versión inmutable; podrás ver el PDF antes de descargarlo.", "All set. Saving creates an immutable version; you can preview the PDF before downloading it.")}</p>}
         <dl className={w.review}>
           <div><dt>{t("Prospecto", "Prospect")}</dt><dd>{c.client.company || "—"}</dd></div>
@@ -243,12 +299,13 @@ export function QuoteWizard({ lang, mode, action, hidden, initial, initialIntern
           {cm && <div><dt>{t("Comisión", "Commission")}</dt><dd>{cm.status === "proposed" && cm.pct ? cm.pct + "%" : t("por acordar", "to be agreed")}</dd></div>}
         </dl>
         <div className={s.inline}>
-          {step > 0 && <button type="button" className={s.button} onClick={() => setStep(step - 1)}>{t("Atrás", "Back")}</button>}
-          {step < 4 && <button type="button" className={`${s.button} ${s.primary}`} onClick={() => setStep(step + 1)}>{t("Siguiente", "Next")}</button>}
-          {step === 4 && <button type="submit" className={`${s.button} ${s.primary}`} disabled={errors.length > 0}>
-            {mode === "create" ? t("Guardar cotización", "Save quote") : t("Guardar nueva revisión", "Save new revision")}</button>}
+          {step > 0 && <button type="button" className={s.button} onClick={() => changeStep(step - 1)}>{t("Atrás", "Back")}</button>}
+          {step < 4 && <button type="button" className={`${s.button} ${s.primary}`} onClick={() => changeStep(step + 1)}>{t("Siguiente", "Next")}</button>}
+          {step === 4 && <button type="submit" className={`${s.button} ${s.primary}`} disabled={pending || errors.length > 0} aria-busy={pending}>
+            {pending ? t("Guardando…", "Saving…") : mode === "create" ? t("Guardar cotización", "Save quote") : t("Guardar nueva revisión", "Save new revision")}</button>}
         </div>
       </div>
+      </fieldset>
     </form>
   );
 }

@@ -1,5 +1,12 @@
 /* Quoting Studio — layered on the shared sales HUD tokens. Productivity first: no decorative motion. */
-.steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.wizard { scroll-margin-top:6rem; }
+.editor { border:0; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; max-width:100%; }
+.stepHelp { margin:0; color:var(--muted); font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+.stepHelp strong { color:var(--text); }
+.errorList { margin:10px 0 0; padding:0; list-style:none; display:grid; gap:6px; }
+.errorLink { display:block; width:100%; min-height:44px; padding:7px 10px; border:1px solid #9d7a37; border-radius:8px; background:#33280f; color:inherit; font:inherit; text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer; overflow-wrap:anywhere; }
+.errorLink:hover { background:#49391a; }
+.steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; min-width:0; max-width:100%; }
 .steps button { width:100%; min-height:48px; display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #33507a; border-radius:12px;
   background:#0a1426; color:#cad8ec; font:inherit; font-size:13px; text-align:left; cursor:pointer; }
 .steps button span { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; border:1px solid #4a6a95; font-size:12px; }

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { requireSeller } from "@/lib/auth/staff";
 import { canonicalQuote, clientSafe, validateInternal, validateQuote, QUOTE_STATUSES, type QuoteContent, type QuoteInternal, type QuoteStatus } from "@/lib/quotes/model";
 import { sellerErrorCode } from "@/lib/staff/seller";
+import { ERROR_TEXT } from "@/lib/quotes/text";
 import { DEFAULT_TZ, localToUtc } from "@/lib/staff/work";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,28 +71,28 @@ function parseQuote(form: FormData): { content: QuoteContent; internal: QuoteInt
 export async function createSellerQuote(form: FormData) {
   const { supabase } = await requireSeller();
   const lead = uuid(form, "lead_id"), key = uuid(form, "request_key");
-  if (!lead || !key) go("/staff", "error", "invalid", "seller-quotes");
+  if (!lead || !key) return { error: "invalid" };
   const payload = parseQuote(form);
-  if (!payload) go(`/staff/quotes/new`, "error", "invalid");
+  if (!payload) return { error: "fields" };
   const { data, error } = await supabase.rpc("crm_quote_create", {
     p_lead: lead, p_request_key: key, p_content: payload.content, p_internal: payload.internal, p_sha256: payload.digest,
   });
   const id = (data as { quote_id?: string } | null)?.quote_id;
-  if (error || !id) go("/staff", "error", sellerErrorCode(error), "seller-quotes");
+  if (error || !id) return { error: error?.message?.match(/[a-z_]+/g)?.find(code => Object.hasOwn(ERROR_TEXT, code)) ?? sellerErrorCode(error) };
   go(`/staff/quotes/${id}`, "status", "quote-created");
 }
 
 export async function reviseSellerQuote(form: FormData) {
   const { supabase } = await requireSeller();
   const id = uuid(form, "quote_id"), expected = Number(field(form, "expected_version"));
-  if (!id || !Number.isInteger(expected) || expected < 1) go("/staff", "error", "invalid", "seller-quotes");
+  if (!id || !Number.isInteger(expected) || expected < 1) return { error: "invalid" };
   const payload = parseQuote(form);
-  if (!payload) go(`/staff/quotes/${id}/edit`, "error", "invalid");
+  if (!payload) return { error: "fields" };
   const { error } = await supabase.rpc("crm_quote_revise", {
     p_quote: id, p_expected_version: expected, p_content: payload.content, p_internal: payload.internal, p_sha256: payload.digest,
     p_note: field(form, "note").slice(0, 1000),
   });
-  if (error) go(`/staff/quotes/${id}/edit`, "error", sellerErrorCode(error));
+  if (error) return { error: error.message?.match(/[a-z_]+/g)?.find(code => Object.hasOwn(ERROR_TEXT, code)) ?? sellerErrorCode(error) };
   go(`/staff/quotes/${id}`, "status", "quote-revised");
 }
 
