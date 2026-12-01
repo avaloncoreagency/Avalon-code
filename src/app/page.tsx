@@ -113,6 +113,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <a className={u.scrollCue} href="#arbol"><span>{U.hero.scroll}</span><i aria-hidden="true" /></a>
       </section>
 
+      {/* AVALON ULTIMATE 2.0 — the Business Growth Experience: tree → industry → demos → integrated journey. */}
+      <GrowthExperience lang={lang} />
+
       {/* Higgsfield cinematic narrative: four lightweight, swipeable chapters, no duplicated 3D tree. */}
       <section id="historia" className={s.cinemaStory} aria-labelledby="h-cinema">
         <div className={s.cinemaIntro}>
@@ -150,9 +153,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           ))}
         </div>
       </section>
-
-      {/* AVALON ULTIMATE 2.0 — the Business Growth Experience: tree → industry → demos → integrated journey. */}
-      <GrowthExperience lang={lang} />
 
       {/* Services explained by the result they produce. */}
       <section id="soluciones" className={s.section} aria-labelledby="h-eco">
