@@ -516,6 +516,15 @@
 .cinemaChapter[data-chapter="launch"] .cinemaVisual { background: #15162e; }
 .cinemaChapter[data-chapter="engine"] .cinemaVisual { background: #0a1731; }
 .cinemaChapter[data-chapter="tree"] .cinemaVisual { background: #15213a; }
+/* HORIZON: the native, silent Higgsfield film is a light atmospheric enhancement over the 4K poster.
+   AmbientVideo handles intersection visibility, motion preferences, low-data mode and pausing off-screen. */
+.cinemaChapter[data-chapter="horizon"] .cinemaVisual { background: #0b1629; }
+.cinemaChapter[data-chapter="horizon"] .ambient { z-index: 0; opacity: 1; -webkit-mask-image: none; mask-image: none; }
+.cinemaChapter[data-chapter="horizon"] .ambient video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.4s ease; }
+.cinemaChapter[data-chapter="horizon"] .ambient video[data-on="true"] { opacity: .85; }
+.cinemaChapter[data-chapter="horizon"] .cinemaOrbit { border-color: rgba(255,195,128,.46); box-shadow: 0 0 42px -15px rgba(255,167,82,.34); }
+.cinemaChapter[data-chapter="horizon"] .cinemaHalo { background: radial-gradient(circle, rgba(255,181,85,.13), transparent 65%); }
+
 @keyframes cinemaBreathe { from { opacity: .48; transform: scale(.9); } to { opacity: .9; transform: scale(1.1); } }
 @keyframes cinemaOrbit { from { transform: rotate(-24deg) rotateX(70deg); opacity: .35; } to { transform: rotate(30deg) rotateX(70deg); opacity: .73; } }
 @media (max-width: 800px) {
