@@ -51,6 +51,40 @@ export const viewport: Viewport = { themeColor: "#050610", colorScheme: "dark", 
 
 const WORK_ART = ["/brand/devices-960.webp", "/brand/automation-720.webp", "/brand/ecommerce-720.webp"];
 
+/**
+ * Reuses approved Higgsfield cinematic masters. Narrative is illustrative, not a customer case or outcome claim.
+ * Server-rendered text + locally hosted optimized images: no generation API, player or heavy JS on page load.
+ */
+const CINEMA = {
+  es: {
+    eyebrow: "Una historia de crecimiento",
+    title: "Todo empieza con una oportunidad.",
+    intro: "Recorre cuatro momentos de un negocio que empieza a conectar sus ideas, personas y herramientas.",
+    label: "Explorar capítulo",
+    explore: "Explora el universo",
+    chapters: [
+      { key: "ignition", number: "01", kicker: "La chispa", title: "Alguien descubre tu negocio.", body: "El primer contacto importa. Una experiencia digital clara convierte la curiosidad en una conversación posible.", detail: "De una primera impresión a una puerta abierta.", image: "ignition", action: "Ver soluciones", target: "#soluciones" },
+      { key: "launch", number: "02", kicker: "El despegue", title: "Una idea empieza a moverse.", body: "Un website y una experiencia de compra bien diseñados ayudan a las personas a descubrir lo que ofreces y dar el siguiente paso.", detail: "Menos fricción. Más claridad.", image: "launch", action: "Probar experiencias", target: "#demos" },
+      { key: "engine", number: "03", kicker: "El motor", title: "Las piezas trabajan conectadas.", body: "Organizar contactos, propuestas y seguimiento te permite ver el recorrido comercial sin perder contexto.", detail: "Cada herramienta tiene una función.", image: "engine", action: "Explorar el recorrido", target: "#como-funciona" },
+      { key: "tree", number: "04", kicker: "La evolución", title: "El crecimiento se cultiva.", body: "Las buenas experiencias se construyen, se miden y se mejoran. Descubre nuestro árbol interactivo y explora las posibilidades.", detail: "Una metáfora interactiva, no una promesa de ingresos.", image: "tree", action: "Explorar el árbol", target: "#arbol" },
+    ],
+  },
+  en: {
+    eyebrow: "A story of growth",
+    title: "Every journey starts with an opportunity.",
+    intro: "Travel through four moments of a business connecting its ideas, people, and tools.",
+    label: "Explore chapter",
+    explore: "Explore the universe",
+    chapters: [
+      { key: "ignition", number: "01", kicker: "The spark", title: "Someone discovers your business.", body: "First impressions matter. A clear digital experience can turn curiosity into a conversation.", detail: "From a first impression to an open door.", image: "ignition", action: "See solutions", target: "#soluciones" },
+      { key: "launch", number: "02", kicker: "The launch", title: "An idea starts moving.", body: "A thoughtfully designed website and shopping experience help people discover what you offer and take the next step.", detail: "Less friction. More clarity.", image: "launch", action: "Try experiences", target: "#demos" },
+      { key: "engine", number: "03", kicker: "The engine", title: "The pieces work together.", body: "Organizing contacts, proposals, and follow-ups gives you a clearer picture of the customer journey.", detail: "Every tool has a purpose.", image: "engine", action: "See the process", target: "#como-funciona" },
+      { key: "tree", number: "04", kicker: "The evolution", title: "Growth takes care.", body: "Great experiences are built, measured, and improved. Explore our interactive tree and discover what is possible.", detail: "An interactive metaphor, not an earnings promise.", image: "tree", action: "Explore the tree", target: "#arbol" },
+    ],
+  },
+} as const;
+
+
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const lang: Lang = params.lang === "en" ? "en" : "es";
@@ -77,6 +111,44 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </div>
         </div>
         <a className={u.scrollCue} href="#arbol"><span>{U.hero.scroll}</span><i aria-hidden="true" /></a>
+      </section>
+
+      {/* Higgsfield cinematic narrative: four lightweight, swipeable chapters, no duplicated 3D tree. */}
+      <section id="historia" className={s.cinemaStory} aria-labelledby="h-cinema">
+        <div className={s.cinemaIntro}>
+          <p className={s.cinemaEyebrow}>{CINEMA[lang].eyebrow}</p>
+          <h2 id="h-cinema">{CINEMA[lang].title}</h2>
+          <p>{CINEMA[lang].intro}</p>
+          <nav className={s.cinemaNav} aria-label={CINEMA[lang].label}>
+            {CINEMA[lang].chapters.map(chapter => (
+              <a key={chapter.key} href={\`#cinema-\${chapter.key}\`}>{chapter.number}<span>{chapter.kicker}</span></a>
+            ))}
+          </nav>
+        </div>
+        <div className={s.cinemaRail} tabIndex={0} role="region" aria-label={CINEMA[lang].explore}>
+          {CINEMA[lang].chapters.map((chapter, index) => (
+            <article key={chapter.key} id={\`cinema-\${chapter.key}\`} className={s.cinemaChapter} data-chapter={chapter.key} aria-labelledby={\`cinema-title-\${chapter.key}\`}>
+              <div className={s.cinemaVisual} aria-hidden="true">
+                <picture>
+                  <source media="(max-width: 699px)" srcSet={\`/brand/u/\${chapter.image}-m-720.webp\`} />
+                  <source media="(min-width: 1500px)" srcSet={\`/brand/u/\${chapter.image}-2400.webp\`} />
+                  <img src={\`/brand/u/\${chapter.image}-1280.webp\`} alt="" width={1280} height={720} loading="lazy" decoding="async" />
+                </picture>
+                <span className={s.cinemaHalo} />
+                <span className={s.cinemaOrbit} />
+                <span className={s.cinemaArtworkNumber}>{chapter.number}</span>
+              </div>
+              <div className={s.cinemaCopy}>
+                <p className={s.cinemaOverline}><span>{chapter.number} / 04</span> {chapter.kicker}</p>
+                <h3 id={\`cinema-title-\${chapter.key}\`}>{chapter.title}</h3>
+                <p className={s.cinemaBody}>{chapter.body}</p>
+                <p className={s.cinemaDetail}>{chapter.detail}</p>
+                <a href={chapter.target} className={s.cinemaAction}>{chapter.action}<Icon name="arrow" size={17} /></a>
+                <span className={s.cinemaProgress} aria-hidden="true" style={{ "--chapter-progress": \`\${((index + 1) / 4) * 100}%\` } as React.CSSProperties} />
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
       {/* AVALON ULTIMATE 2.0 — the Business Growth Experience: tree → industry → demos → integrated journey. */}
