@@ -4,7 +4,7 @@ import { QuoteForm } from "@/components/public/quote-form";
 import { publicTurnstileSiteKey } from "@/lib/security/turnstile";
 import { COPY, GROUPS, SERVICE_ORDER, type Lang } from "@/components/public/landing/copy";
 import { Icon } from "@/components/public/landing/icons";
-import { Effects } from "@/components/public/landing/effects";
+import { AmbientVideo, Effects } from "@/components/public/landing/effects";
 import { GrowthExperience } from "@/components/public/growth/experience";
 import { INTRO_GUARD, LaunchIntro } from "@/components/public/growth/intro";
 import { Journey, Reveal } from "@/components/public/landing/interactive";
@@ -59,7 +59,7 @@ const CINEMA = {
   es: {
     eyebrow: "Una historia de crecimiento",
     title: "Todo empieza con una oportunidad.",
-    intro: "Recorre cuatro momentos de un negocio que empieza a conectar sus ideas, personas y herramientas.",
+    intro: "Recorre cinco momentos de un negocio que empieza a conectar sus ideas, personas y herramientas.",
     label: "Explorar capítulo",
     explore: "Explora el universo",
     chapters: [
@@ -67,12 +67,13 @@ const CINEMA = {
       { key: "launch", number: "02", kicker: "El despegue", title: "Una idea empieza a moverse.", body: "Un website y una experiencia de compra bien diseñados ayudan a las personas a descubrir lo que ofreces y dar el siguiente paso.", detail: "Menos fricción. Más claridad.", image: "launch", action: "Probar experiencias", target: "#demos" },
       { key: "engine", number: "03", kicker: "El motor", title: "Las piezas trabajan conectadas.", body: "Organizar contactos, propuestas y seguimiento te permite ver el recorrido comercial sin perder contexto.", detail: "Cada herramienta tiene una función.", image: "engine", action: "Explorar el recorrido", target: "#como-funciona" },
       { key: "tree", number: "04", kicker: "La evolución", title: "El crecimiento se cultiva.", body: "Las buenas experiencias se construyen, se miden y se mejoran. Descubre nuestro árbol interactivo y explora las posibilidades.", detail: "Una metáfora interactiva, no una promesa de ingresos.", image: "tree", action: "Explorar el árbol", target: "#arbol" },
+      { key: "horizon", number: "05", kicker: "El horizonte", title: "El siguiente capítulo empieza contigo.", body: "Cada negocio tiene una historia distinta. Avalon une diseño, experiencias digitales y procesos conectados para que puedas construir la tuya con claridad.", detail: "Una visión ilustrativa de posibilidades, sin prometer resultados específicos.", image: "horizon", action: "Contar nuestra historia", target: "#cotizacion" },
     ],
   },
   en: {
     eyebrow: "A story of growth",
     title: "Every journey starts with an opportunity.",
-    intro: "Travel through four moments of a business connecting its ideas, people, and tools.",
+    intro: "Travel through five moments of a business connecting its ideas, people, and tools.",
     label: "Explore chapter",
     explore: "Explore the universe",
     chapters: [
@@ -80,6 +81,7 @@ const CINEMA = {
       { key: "launch", number: "02", kicker: "The launch", title: "An idea starts moving.", body: "A thoughtfully designed website and shopping experience help people discover what you offer and take the next step.", detail: "Less friction. More clarity.", image: "launch", action: "Try experiences", target: "#demos" },
       { key: "engine", number: "03", kicker: "The engine", title: "The pieces work together.", body: "Organizing contacts, proposals, and follow-ups gives you a clearer picture of the customer journey.", detail: "Every tool has a purpose.", image: "engine", action: "See the process", target: "#como-funciona" },
       { key: "tree", number: "04", kicker: "The evolution", title: "Growth takes care.", body: "Great experiences are built, measured, and improved. Explore our interactive tree and discover what is possible.", detail: "An interactive metaphor, not an earnings promise.", image: "tree", action: "Explore the tree", target: "#arbol" },
+      { key: "horizon", number: "05", kicker: "The horizon", title: "Your next chapter starts here.", body: "Every business has a different story. Avalon brings together design, digital experiences and connected processes to help you create yours with clarity.", detail: "An illustrative vision of possibilities, not a promise of specific outcomes.", image: "horizon", action: "Tell our story", target: "#cotizacion" },
     ],
   },
 } as const;
@@ -137,17 +139,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                   <source media="(min-width: 1500px)" srcSet={`/brand/u/${chapter.image}-2400.webp`} />
                   <img src={`/brand/u/${chapter.image}-1280.webp`} alt="" width={1280} height={720} loading="lazy" decoding="async" />
                 </picture>
+                {chapter.key === "horizon" && <AmbientVideo src="/brand/u/horizon-loop.mp4" poster="/brand/u/horizon-1280.webp" />}
                 <span className={s.cinemaHalo} />
                 <span className={s.cinemaOrbit} />
                 <span className={s.cinemaArtworkNumber}>{chapter.number}</span>
               </div>
               <div className={s.cinemaCopy}>
-                <p className={s.cinemaOverline}><span>{chapter.number} / 04</span> {chapter.kicker}</p>
+                <p className={s.cinemaOverline}><span>{chapter.number} / {String(CINEMA[lang].chapters.length).padStart(2, "0")}</span> {chapter.kicker}</p>
                 <h3 id={`cinema-title-${chapter.key}`}>{chapter.title}</h3>
                 <p className={s.cinemaBody}>{chapter.body}</p>
                 <p className={s.cinemaDetail}>{chapter.detail}</p>
                 <a href={chapter.target} className={s.cinemaAction}>{chapter.action}<Icon name="arrow" size={17} /></a>
-                <span className={s.cinemaProgress} aria-hidden="true" style={{ "--chapter-progress": `${((index + 1) / 4) * 100}%` } as React.CSSProperties} />
+                <span className={s.cinemaProgress} aria-hidden="true" style={{ "--chapter-progress": `${((index + 1) / CINEMA[lang].chapters.length) * 100}%` } as React.CSSProperties} />
               </div>
             </article>
           ))}
