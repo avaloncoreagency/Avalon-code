@@ -121,18 +121,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <p>{CINEMA[lang].intro}</p>
           <nav className={s.cinemaNav} aria-label={CINEMA[lang].label}>
             {CINEMA[lang].chapters.map(chapter => (
-              <a key={chapter.key} href={\`#cinema-\${chapter.key}\`}>{chapter.number}<span>{chapter.kicker}</span></a>
+              <a key={chapter.key} href={`#cinema-${chapter.key}`}>{chapter.number}<span>{chapter.kicker}</span></a>
             ))}
           </nav>
         </div>
         <div className={s.cinemaRail} tabIndex={0} role="region" aria-label={CINEMA[lang].explore}>
           {CINEMA[lang].chapters.map((chapter, index) => (
-            <article key={chapter.key} id={\`cinema-\${chapter.key}\`} className={s.cinemaChapter} data-chapter={chapter.key} aria-labelledby={\`cinema-title-\${chapter.key}\`}>
+            <article key={chapter.key} id={`cinema-${chapter.key}`} className={s.cinemaChapter} data-chapter={chapter.key} aria-labelledby={`cinema-title-${chapter.key}`}>
               <div className={s.cinemaVisual} aria-hidden="true">
                 <picture>
-                  <source media="(max-width: 699px)" srcSet={\`/brand/u/\${chapter.image}-m-720.webp\`} />
-                  <source media="(min-width: 1500px)" srcSet={\`/brand/u/\${chapter.image}-2400.webp\`} />
-                  <img src={\`/brand/u/\${chapter.image}-1280.webp\`} alt="" width={1280} height={720} loading="lazy" decoding="async" />
+                  <source media="(max-width: 699px)" srcSet={`/brand/u/${chapter.image}-m-720.webp`} />
+                  <source media="(min-width: 1500px)" srcSet={`/brand/u/${chapter.image}-2400.webp`} />
+                  <img src={`/brand/u/${chapter.image}-1280.webp`} alt="" width={1280} height={720} loading="lazy" decoding="async" />
                 </picture>
                 <span className={s.cinemaHalo} />
                 <span className={s.cinemaOrbit} />
@@ -140,11 +140,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               </div>
               <div className={s.cinemaCopy}>
                 <p className={s.cinemaOverline}><span>{chapter.number} / 04</span> {chapter.kicker}</p>
-                <h3 id={\`cinema-title-\${chapter.key}\`}>{chapter.title}</h3>
+                <h3 id={`cinema-title-${chapter.key}`}>{chapter.title}</h3>
                 <p className={s.cinemaBody}>{chapter.body}</p>
                 <p className={s.cinemaDetail}>{chapter.detail}</p>
                 <a href={chapter.target} className={s.cinemaAction}>{chapter.action}<Icon name="arrow" size={17} /></a>
-                <span className={s.cinemaProgress} aria-hidden="true" style={{ "--chapter-progress": \`\${((index + 1) / 4) * 100}%\` } as React.CSSProperties} />
+                <span className={s.cinemaProgress} aria-hidden="true" style={{ "--chapter-progress": `${((index + 1) / 4) * 100}%` } as React.CSSProperties} />
               </div>
             </article>
           ))}
