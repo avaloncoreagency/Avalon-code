@@ -145,3 +145,34 @@ test("intro: once per session, skippable, motion-safe and never a trap", () => {
   assert.match(css, /@keyframes failsafe/, "CSS failsafe hides the overlay even without JavaScript");
   assert.match(page, /INTRO_GUARD/);
 });
+
+
+test("Higgsfield cinematic story uses the four optimized local scenes, meaningful links and accessible native scroll", () => {
+  const page = read("src/app/page.tsx");
+  const css = read("src/components/public/landing/landing.module.css");
+  const effects = read("src/components/public/landing/effects.tsx");
+  assert.match(page, /id="historia"/, "cinematic narrative is part of the public homepage");
+  assert.match(page, /role="region"/, "chapters have a named scroll region");
+  assert.match(page, /aria-labelledby=\{\x60cinema-title-/, "chapter landmarks have individual titles");
+  assert.match(page, /loading="lazy"/, "artwork does not delay hero LCP");
+  assert.match(page, /CINEMA\[lang\]/, "storytelling is bilingual");
+  assert.match(page, /number: "05"/, "five chapters connect the story");
+  assert.match(page, /chapter.key === "horizon"/, "Horizon film mounts only for the last act");
+  assert.match(page, /AmbientVideo src="\/brand\/u\/horizon-loop.mp4"/, "film uses existing motion-safe player");
+  assert.match(css, /\.cinemaChapter\[data-chapter="horizon"\] \.ambient/, "new film remains scoped to one scene");
+  assert.match(read("src/components/public/landing/effects.tsx"), /saveData/, "motion respects data saver");
+  assert.match(page, /No representa ganancias|no una promesa de ingresos/, "narrative does not guarantee earnings");
+  assert.match(css, /scroll-snap-type: x mandatory/, "native scroll snapping for touch and keyboard");
+  assert.match(css, /\.cinemaChapter/, "3D depth is scoped to the cinematic scenes");
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, "animations respect motion preferences");
+  assert.match(effects, /window\.addEventListener\("blur", leave\)/, "magnetic effect does not remain stuck");
+  for (const name of ["ignition", "launch", "engine", "tree", "horizon"]) {
+    assert.match(page, new RegExp('image: "' + name + '"'), name + " is a narrative chapter");
+    for (const size of ["1280", "2400", "m-720"]) {
+      assert.ok(fs.existsSync(`public/brand/u/${name}-${size}.webp`), name + " has a local " + size + " asset");
+    }
+  }
+  const horizonFilm = fs.readFileSync("public/brand/u/horizon-loop.mp4");
+  assert.equal(horizonFilm.subarray(4, 8).toString(), "ftyp", "silent Horizon film is an MP4");
+  assert.ok(horizonFilm.byteLength < 400_000, "motion enhancement stays below 400 KB");
+});
