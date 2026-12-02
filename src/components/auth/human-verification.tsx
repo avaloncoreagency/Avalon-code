@@ -5,22 +5,26 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./login-panel.module.css";
 import type { Lang } from "@/lib/i18n";
 
-type ChallengeStatus = "idle" | "verifying" | "verified" | "retry";
+type ChallengeStatus = "loading" | "ready" | "verified" | "retry";
+type HumanAction = "avalon_login" | "avalon_quote" | "avalon_funnel";
 type TurnstileApi = {
   render: (container: HTMLElement, options: {
     sitekey: string;
-    action: "avalon_login" | "avalon_quote" | "avalon_funnel";
+    action: HumanAction;
     theme: "dark";
     size: "flexible";
-    execution: "execute";
+    language: Lang;
+    execution: "render";
     appearance: "always";
+    retry: "auto";
+    "refresh-expired": "auto";
+    "refresh-timeout": "auto";
     "response-field": false;
     callback: (token: string) => void;
     "error-callback": () => boolean;
     "expired-callback": () => void;
     "timeout-callback": () => void;
   }) => string;
-  execute: (widgetId: string) => void;
   remove: (widgetId: string) => void;
 };
 
@@ -30,10 +34,10 @@ function turnstileClient(): TurnstileApi | null {
 }
 
 /**
- * Cloudflare Managed may approve a low-risk browser without showing its own
- * checkbox. This component nevertheless requires a deliberate click BEFORE
- * rendering/executing any challenge. No fake checkbox or client-side bypass:
- * Siteverify in the server action is still the authority.
+ * Render Cloudflare's own managed widget as soon as its script is ready.
+ * Cloudflare decides when its native checkbox is necessary; Avalon never
+ * inserts a second "verify" button or skips server-side Siteverify.
+ * The one-time token is submitted with the existing form action.
  */
 export function HumanVerification({
   siteKey,
@@ -45,19 +49,17 @@ export function HumanVerification({
   language: Lang;
   onToken: (token: string) => void;
   /** Must match the server's verifyHumanToken(action). */
-  action?: "avalon_login" | "avalon_quote" | "avalon_funnel";
+  action?: HumanAction;
 }) {
   const [scriptReady, setScriptReady] = useState(false);
   const [scriptFailed, setScriptFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<ChallengeStatus>("idle");
+  const [status, setStatus] = useState<ChallengeStatus>("loading");
   const container = useRef<HTMLDivElement>(null);
   const onTokenRef = useRef(onToken);
   useEffect(() => { onTokenRef.current = onToken; }, [onToken]);
 
   useEffect(() => {
-    // No Turnstile render() or execute() at page load: user must click first.
-    if (attempt === 0 || !scriptReady) return;
+    if (!scriptReady) return;
     const api = turnstileClient();
     const host = container.current;
     if (!api || !host) {
@@ -72,19 +74,26 @@ export function HumanVerification({
       setStatus("retry");
     };
     try {
+      onTokenRef.current("");
+      let completed = false;
       widgetId = api.render(host, {
         sitekey: siteKey,
         action,
         theme: "dark",
         size: "flexible",
-        execution: "execute",
+        language,
+        execution: "render",
         appearance: "always",
+        retry: "auto",
+        "refresh-expired": "auto",
+        "refresh-timeout": "auto",
         "response-field": false,
         callback: (token) => {
           if (typeof token !== "string" || !token || token.length > 2048) {
             invalidate();
             return;
           }
+          completed = true;
           onTokenRef.current(token);
           setStatus("verified");
         },
@@ -96,30 +105,19 @@ export function HumanVerification({
         "timeout-callback": invalidate,
       });
       if (!widgetId) throw new Error("Turnstile did not create a widget");
-      api.execute(widgetId);
+      if (!completed) setStatus("ready");
     } catch {
       invalidate();
     }
     return () => {
+      onTokenRef.current("");
       if (widgetId) {
-        try { api.remove(widgetId); } catch { /* no token is trusted without Siteverify */ }
+        try { api.remove(widgetId); } catch { /* The server never trusts a token without Siteverify. */ }
       }
     };
-  }, [attempt, scriptReady, siteKey, action]);
+  }, [scriptReady, siteKey, action, language]);
 
-  const verify = () => {
-    if (status === "verifying" || status === "verified" || scriptFailed) return;
-    onTokenRef.current("");
-    setStatus("verifying");
-    setAttempt((n) => n + 1);
-  };
   const es = language === "es";
-  const label = status === "verified"
-    ? (es ? "Verificación completada" : "Verification complete")
-    : status === "verifying"
-      ? (es ? "Verificando con Cloudflare…" : "Verifying with Cloudflare…")
-      : (es ? "Verificar que soy humano" : "Verify I am human");
-
   return (
     <div className={styles.turnstile} data-testid="human-verification">
       <Script
@@ -132,38 +130,19 @@ export function HumanVerification({
           setStatus("retry");
         }}
       />
-      <button
-        type="button"
-        className={styles.verifyButton}
-        onClick={verify}
-        disabled={status === "verifying" || status === "verified" || scriptFailed}
-        aria-controls="avalon-human-challenge"
-        aria-describedby="avalon-human-status"
-        data-testid="human-verify-button"
-      >
-        <span aria-hidden="true">{status === "verified" ? "✓" : "◯"}</span>
-        <span>{label}</span>
-      </button>
       <div
-        id="avalon-human-challenge"
         ref={container}
         className={styles.turnstileChallenge}
-        hidden={attempt === 0}
-        data-testid="turnstile-explicit-container"
+        data-testid="turnstile-native-container"
+        aria-label={es ? "Verificación de Cloudflare" : "Cloudflare verification"}
       />
-      <p id="avalon-human-status" className={styles.turnstileStatus} role="status" aria-live="polite">
-        {scriptFailed
-          ? (es ? "Cloudflare no pudo cargar. Recarga la página e inténtalo de nuevo." : "Cloudflare could not load. Refresh and try again.")
-          : status === "verified"
-            ? (action !== "avalon_login"
-              ? (es ? "Listo. Ya puedes enviar tu solicitud." : "Done. You can now send your request.")
-              : (es ? "Listo. Ya puedes iniciar sesión." : "Done. You can now sign in."))
-            : status === "retry"
-              ? (es ? "La verificación expiró o falló. Toca para intentar otra vez." : "Verification expired or failed. Tap to retry.")
-              : status === "verifying"
-                ? (es ? "Completa el desafío de Cloudflare si aparece." : "Complete the Cloudflare challenge if prompted.")
-                : (es ? "Toca el botón para comenzar. No se verificará automáticamente." : "Tap the button to start. No automatic verification.")}
-      </p>
+      {(scriptFailed || status === "retry") && (
+        <p className={styles.turnstileStatus} role="status" aria-live="polite">
+          {scriptFailed
+            ? (es ? "Cloudflare no pudo cargar. Recarga la página." : "Cloudflare could not load. Refresh the page.")
+            : (es ? "Cloudflare está renovando la verificación. Si no aparece, recarga la página." : "Cloudflare is refreshing verification. If it does not appear, refresh the page.")}
+        </p>
+      )}
     </div>
   );
 }
