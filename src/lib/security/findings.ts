@@ -15,7 +15,7 @@ export type Finding = {
   title: [es: string, en: string]; location: string; fix: [es: string, en: string]; evidence: string;
 };
 
-export const REVIEWED_AT = "2026-11-12";
+export const REVIEWED_AT = "2026-12-02";
 
 export const FINDINGS: Finding[] = [
   {
@@ -69,10 +69,10 @@ export const FINDINGS: Finding[] = [
   },
   {
     id: "R-08", severity: "medium", status: "blocked", area: "Supabase",
-    title: ["Protección contra contraseñas filtradas desactivada (asesor de Supabase)", "Leaked-password protection disabled (Supabase advisor)"],
+    title: ["Protección contra contraseñas filtradas: configuración Auth por verificar", "Leaked-password protection: Auth setting requires verification"],
     location: "Supabase → Authentication → Passwords",
     fix: ["Activarla (incluida en el plan Pro) y exigir longitud mínima 12.", "Enable it (included in Pro) and require minimum length 12."],
-    evidence: "get_advisors(security): auth_leaked_password_protection WARN",
+    evidence: "2026-12-02: la alerta no aparece en Security Advisor; los ajustes Auth no fueron consultados. Estado real DESCONOCIDO.",
   },
   {
     id: "R-09", severity: "medium", status: "implemented", area: "GitHub",
@@ -110,7 +110,7 @@ export const FINDINGS: Finding[] = [
     evidence: "No verificado",
   },
   {
-    id: "R-14", severity: "info", status: "open", area: "Recuperación",
+    id: "R-14", severity: "high", status: "blocked", area: "Recuperación",
     title: ["Backups diarios (plan Pro) sin prueba de restauración", "Daily backups (Pro plan) without a restore test"],
     location: "Supabase → Database → Backups",
     fix: ["Probar restauración en un proyecto aislado y medir RTO/RPO.", "Test a restore into an isolated project and measure RTO/RPO."],
@@ -124,8 +124,8 @@ export const FINDINGS: Finding[] = [
     evidence: "Plan en docs/security/AUDITORIA.md",
   },
   {
-    id: "R-16", severity: "info", status: "accepted", area: "Clientes",
-    title: ["Aislamiento por cliente: hoy solo existen propietarios con acceso total", "Per-client isolation: only owners with full access exist today"],
+    id: "R-16", severity: "info", status: "open", area: "Clientes",
+    title: ["Aislamiento entre clientes externos aún sin certificación", "External customer tenant isolation remains uncertified"],
     location: "public.os_* · agency_memberships",
     fix: ["Roles admin/operator sin acceso (falla cerrado). Antes de habilitarlos: membresía por proyecto y RLS por proyecto.", "admin/operator have no access (fail closed). Before enabling them: per-project membership and RLS."],
     evidence: "tests/sql/os_modules_rls.test.sql",
@@ -166,7 +166,7 @@ export const FINDINGS: Finding[] = [
     title: ["Historial de migraciones de producción por reconciliar con ramas activas", "Production migration history must be reconciled with active branches"],
     location: "supabase/migrations · Supabase migration history",
     fix: ["Comparar versiones y dependencias antes de aplicar cualquier SQL; no ejecutar migraciones en producción en esta rama.", "Compare versions and dependencies before applying SQL; no production migrations in this branch."],
-    evidence: "2026-11-12: main 31 archivos, producción 26 versiones (22 nombres coinciden), Preview aislado 32 (31 de main + chatbot)",
+    evidence: "2026-12-02: 73 migraciones productivas, incluidas Staff y MFA opt-in; candidato #371 trae cambios pendientes de integración. Main Supabase figura MIGRATIONS_FAILED pese a ACTIVE_HEALTHY.",
   },
   {
     id: "R-22", severity: "medium", status: "accepted", area: "Managers (fuera de v1)",
@@ -195,6 +195,13 @@ export const FINDINGS: Finding[] = [
     location: "GitHub → Repository settings",
     fix: ["Evitar subir datos de clientes o secretos; evaluar impacto en CI y CodeQL antes de hacerlo privado.", "Never commit client data or secrets; assess CI and CodeQL impact before changing visibility."],
     evidence: "2026-11-12: GitHub get_repo visibility=public",
+  },
+  {
+    id: "R-26", severity: "high", status: "blocked", area: "Formularios públicos",
+    title: ["RPC originales ejecutables por anon sin comprobación humana", "Original public intake RPCs callable by anon without human verification"],
+    location: "public.crm_public_inquiry(jsonb) · public.crm_growth_funnel_submit(jsonb)",
+    fix: ["Aplicar PREPARE aditivo, comprobar token/Turnstile y formularios, y solo entonces ENFORCE aprobado por owners.", "Additive PREPARE, verify token/Turnstile and legitimate forms, then owner-approved ENFORCE."],
+    evidence: "2026-12-02: ambas funciones admiten EXECUTE anon en pg_catalog; Turnstile y AVALON_INTAKE_TOKEN no constan para producción en Vercel. Scripts REVIEW ONLY en docs/sql/public-intake-*-review.sql.",
   },
 ];
 
