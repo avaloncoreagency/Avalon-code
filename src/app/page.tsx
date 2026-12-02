@@ -17,7 +17,7 @@ import s from "@/components/public/landing/landing.module.css";
 const SITE_ORIGIN = "https://avaloncoreagency.com";
 const META = {
   es: {
-    title: "Avalon Core Agency | Soluciones digitales para negocios",
+    title: "Avalon Core Agency | Agencia de IA y desarrollo digital",
     description: "Páginas web, CRM, marketing y recepcionistas con IA para contratistas, profesionales y empresas. Cuéntanos qué quieres mejorar.",
     og: "Más oportunidades. Menos tareas. Tu negocio, mejor conectado.", locale: "es_ES",
   },
@@ -106,7 +106,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <h1 id="h-hero" className={u.title}><span>{U.hero.line1}</span> <span className={u.accent}>{U.hero.line2}</span></h1>
             <p className={u.sub}>{U.hero.sub}</p>
             <div className={u.heroCtas}>
-              <a className={u.cta} data-magnet href="#arbol">{U.hero.primary}<Icon name="arrow" size={18} /></a>
+              <a className={u.cta} data-magnet href="#cotizacion">{U.hero.primary}<Icon name="arrow" size={18} /></a>
               <a className={u.ctaGhost} href="#demos">{U.hero.secondary}</a>
             </div>
           </div>

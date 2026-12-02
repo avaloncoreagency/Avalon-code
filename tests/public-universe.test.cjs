@@ -22,10 +22,12 @@ test("both languages define the four universes with six modules and ten opportun
     for (const m of u.engine.modules) { assert.ok(SERVICES.includes(m.key), m.key); assert.equal(m.benefits.length, 3); assert.ok(m.problem.length > 20 && m.solution.length > 20); }
     for (const a of u.tree.apples) assert.ok(a.service === null || SERVICES.includes(a.service));
   }
-  // Ultimate 2.0 sells results, not technology jargon.
   assert.equal(UNIVERSE.es.hero.line1 + " " + UNIVERSE.es.hero.line2, "Más clientes. Más trabajo. Más crecimiento.");
   assert.equal(UNIVERSE.en.hero.line1 + " " + UNIVERSE.en.hero.line2, "More customers. More work. More growth.");
-  for (const lang of ["es", "en"]) assert.doesNotMatch(Object.values(UNIVERSE[lang].hero).join(" "), /\bIA\b|\bAI\b|inteligencia artificial|artificial intelligence|chatbot/i);
+  assert.match(UNIVERSE.es.hero.eyebrow, /Agencia de IA/);
+  assert.match(UNIVERSE.en.hero.eyebrow, /AI.*agency/);
+  for (const lang of ["es", "en"]) assert.doesNotMatch(Object.values(UNIVERSE[lang].hero).join(" "), /chatbot|recepcionista|receptionist/i);
+  assert.match(read("src/app/page.tsx"), /href="#cotizacion">\{U\.hero\.primary\}/);
   for (const s of SERVICES) assert.ok(MODULE_FOR[s] >= 0 && MODULE_FOR[s] < 6, s);
 });
 
