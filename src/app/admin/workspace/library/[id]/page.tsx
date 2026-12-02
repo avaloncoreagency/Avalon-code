@@ -68,6 +68,13 @@ export default async function LibraryProject({ params, searchParams }: { params:
         flags.ok === "source_reviewed" ? <p role="status">{pick(lang,"Revisión de fuente guardada.","Source review saved.")}</p> :
         flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
         <Flash lang={lang} ok={flags.ok} error={flags.error} />}
+      <section className={s.panel} aria-labelledby="pv"><h2 id="pv" className={s.anchor} tabIndex={-1}>{pick(lang, "Vista previa", "Preview")}</h2>
+        {versions.error ? <p role="alert">{pick(lang, "No se pudieron cargar las versiones del proyecto.", "Project versions could not be loaded.")}</p> :
+          files?.error ? <p role="alert">{pick(lang, "No se pudo cargar la lista de archivos.", "The file list could not be loaded.")}</p> :
+          selected ? <PreviewFrame key={selected.id} projectId={id} versionId={selected.id} pages={pages} entry={selected.entry_path} lang={l} /> :
+          <p className={s.muted}>{pick(lang, "Importa una versión para ver este sitio aquí.", "Import a version to view this site here.")}{" "}
+            <a href="#nv">{pick(lang, "Importar ZIP", "Import ZIP")}</a></p>}
+      </section>
       <SourceReference db={supabase} lang={lang} projectId={id}/>
       <SourceHandoffPanel db={supabase} lang={l} project={p} version={selected ?? null} versionUnavailable={!!versions.error}
         review={{state:versions.error?"unavailable":!selected?"no_version":review?.error?"unavailable":review?.data?"recorded":"pending",recorded_at:review?.data?.reviewed_at ?? null}}/>
@@ -87,10 +94,6 @@ export default async function LibraryProject({ params, searchParams }: { params:
       </section>}
       <div className={s.wrap}>
         <div className={s.two}>
-          <section className={s.panel} aria-labelledby="pv"><h2 id="pv">{pick(lang, "Vista previa", "Preview")}</h2>
-            {selected ? <PreviewFrame projectId={id} versionId={selected.id} pages={pages} entry={selected.entry_path} lang={l} /> : <p className={s.muted}>—</p>}
-          </section>
-          <div className={s.wrap}>
             <section className={s.panel} aria-labelledby="pub"><h2 id="pub">{pick(lang, "Publicación (Vercel, sin GitHub)", "Publishing (Vercel, no GitHub)")}</h2>
               {!vercelReady && <p className={s.muted}>{pick(lang, "Vercel no está conectado para Avalon: falta AVALON_VERCEL_DEPLOY_TOKEN en el servidor. Ver docs/project-bridge/PROJECT_BRIDGE.md.", "Vercel is not connected: AVALON_VERCEL_DEPLOY_TOKEN is missing on the server.")}</p>}
               {selected && selected.deployable !== "static" && <p className={s.muted}>{pick(lang, "Este proyecto necesita compilación (Next.js/React). La publicación queda bloqueada hasta disponer de un entorno de compilación aislado.", "This project needs a build. Publishing is blocked until an isolated build environment exists.")}</p>}
@@ -118,6 +121,7 @@ export default async function LibraryProject({ params, searchParams }: { params:
                 {d.deployment_id && !["ready", "error", "canceled"].includes(d.state) && <form action={refreshDeployment} className={s.inline}><input type="hidden" name="project_id" value={id} /><input type="hidden" name="deployment_row" value={d.id} /><button className={s.ghost}>{pick(lang, "Consultar estado real", "Check real status")}</button></form>}
               </li>)}</ul>
             </section>
+          <div className={s.wrap}>
             <section className={s.panel} aria-labelledby="cl"><h2 id="cl">{pick(lang, "Cliente", "Client")}</h2>
               <form action={assignClient} className={s.form}>
                 <input type="hidden" name="project_id" value={id} />
@@ -129,7 +133,7 @@ export default async function LibraryProject({ params, searchParams }: { params:
                 {p.client_id && <Link href={`/admin/workspace/crm/clients/${p.client_id}`}>{pick(lang, "Abrir Cliente 360°", "Open Client 360°")}</Link>}
               </form>
             </section>
-            <section className={s.panel} aria-labelledby="nv"><h2 id="nv">{pick(lang, "Nueva versión", "New version")}</h2>
+            <section className={s.panel} aria-labelledby="nv"><h2 id="nv" className={s.anchor} tabIndex={-1}>{pick(lang, "Nueva versión", "New version")}</h2>
               <Importer lang={l} projectId={id} defaultCategory={p.module} messages={bridgeMessages(l)} />
             </section>
           </div>

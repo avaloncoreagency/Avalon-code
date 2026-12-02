@@ -70,6 +70,11 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     assert.match(response.headers.get('location'), /\/admin\/login/);
   }
   const route = origin+`/api/project-bridge/v1/source/${pid}/${version}`;
+  const previewUrl = origin+`/admin/workspace/library/${pid}/preview?version=${version}&page=index.html`;
+  for (const id of [null, operator]) {
+    const deniedPreview = await fetch(previewUrl, { redirect: 'manual', headers: id ? { cookie: 'sb-127-auth-token='+cookie(id) } : {} });
+    assert.ok([307,401,403].includes(deniedPreview.status));
+  }
   assert.equal((await fetch(route)).status,401);
   const allowed = await fetch(route,{headers:{authorization:'Bearer '+toolToken}});
   assert.equal(allowed.status,200);
@@ -86,6 +91,7 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     await context.addCookies([{name:'sb-127-auth-token',value:cookie(id),url:origin},{name:'avalon-lang',value:i===0?'es':'en',url:origin}]);
     const page = await context.newPage();
     await page.goto(origin+'/admin/settings');
+    assert.equal(await page.locator('a[href="/admin/dev-bridge"]').count(),0,'Dev Bridge belongs in Dev Mode, outside the main menu');
     await page.getByRole('link',{name:i===0?'Abrir Dev Mode':'Open Dev Mode'}).click();
     await page.getByRole('heading',{name:'Developer Mode',exact:true}).waitFor();
     const reviewCount = page.locator('section').filter({has:page.getByRole('heading',{name:i===0?'Versiones con revisión de fuente':'Source-reviewed versions',exact:true})});
@@ -104,6 +110,31 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     await page.goto(origin+BASE+'/source?q=Proyecto');
     const source = await page.getByRole('link',{name:i===0?'Archivos, versiones y respaldo':'Files, versions and backup'}).getAttribute('href');
     assert.equal(source,'/admin/workspace/library/'+pid+'?version='+version);
+    await page.goto(origin+'/admin/workspace/website-designer/'+pid);
+    const openPreview = page.getByRole('link',{name:i===0?'Vista previa del sitio importado':'Preview imported site'});
+    assert.equal(await openPreview.getAttribute('href'),source.split('?')[0]+'#pv');
+    if (i===0) {
+      let attempts=0;
+      await page.route(previewUrl,route=>{
+        attempts++;
+        return attempts===1 ? route.fulfill({status:503,json:{error:'files_unavailable'}}) :
+          route.fulfill({json:{html:'<!doctype html><h1>Sitio QA</h1>',stats:{inlined:0,skipped:0,external:0}}});
+      });
+    }
+    await openPreview.click();
+    await page.waitForURL(/#pv$/);
+    const preview=page.locator('section[aria-labelledby="pv"]');
+    await page.locator('#source-handoff-heading').waitFor();
+    assert.equal(await preview.evaluate(section=>!!(section.compareDocumentPosition(document.querySelector('#source-handoff-heading')) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
+    if (i===0) {
+      await preview.getByRole('alert').waitFor();
+      assert.equal(await preview.getByText('Cargando vista previa…').count(),0);
+      await preview.getByRole('button',{name:'Reintentar'}).click();
+      const frame=preview.locator('iframe');
+      assert.equal(await frame.getAttribute('sandbox'),'allow-scripts allow-forms');
+      await frame.contentFrame().getByRole('heading',{name:'Sitio QA'}).waitFor();
+      await page.unroute(previewUrl);
+    }
     await page.goto(origin+source);
     const handoff=page.getByRole('region',{name:i===0?'Continuar desarrollo':'Continue development'});
     await handoff.waitFor();
