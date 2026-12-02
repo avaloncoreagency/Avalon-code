@@ -54,12 +54,15 @@ test("both public Server Actions force anon mode but existing admin actions are 
     assert.doesNotMatch(body,/service_role|SUPABASE_SERVICE_ROLE_KEY/,file);
   }
 });
-test("production quote/funnel fail closed without Turnstile while owner login remains unchanged",async () => {
+test("legacy intake stays available until gated rollout; token mode fails closed without Turnstile",async () => {
   const gate=load("src/lib/security/turnstile.ts",{"server-only":{}});
-  const env={NODE_ENV:"production"};
-  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env}),"unavailable");
-  assert.equal(await gate.verifyHumanToken(null,"avalon_funnel",{env}),"unavailable");
-  assert.equal(await gate.verifyLoginHuman(null,{env}),"ok");
-  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env:{NODE_ENV:"test"}}),"ok");
-  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env:{NODE_ENV:"production",TURNSTILE_SITE_KEY:"site"}}),"unavailable");
+  const legacy={NODE_ENV:"production"};
+  const gated={...legacy,AVALON_INTAKE_TOKEN:"x".repeat(40)};
+  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env:legacy}),"ok","legacy route is not silently removed by a code-only PR");
+  assert.equal(await gate.verifyHumanToken(null,"avalon_funnel",{env:legacy}),"ok");
+  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env:gated}),"unavailable","gated quote requires a human check");
+  assert.equal(await gate.verifyHumanToken(null,"avalon_funnel",{env:gated}),"unavailable","gated funnel requires a human check");
+  assert.equal(await gate.verifyHumanToken(null,"avalon_funnel",{env:{...legacy,AVALON_INTAKE_TOKEN:"weak"}}),"unavailable");
+  assert.equal(await gate.verifyLoginHuman(null,{env:gated}),"ok","owner login policy is independent");
+  assert.equal(await gate.verifyHumanToken(null,"avalon_quote",{env:{...gated,TURNSTILE_SITE_KEY:"site"}}),"unavailable");
 });

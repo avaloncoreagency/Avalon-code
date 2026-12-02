@@ -35,9 +35,14 @@ export async function verifyHumanToken(
 ): Promise<"ok" | "invalid" | "unavailable"> {
   const env = options.env ?? process.env;
   const status = turnstileStatus(env);
-  // The owner login keeps its legacy rollout path; disabling public anti-bot verification
-  // in an actual production deployment must never silently permit a new submission.
-  if (status === "disabled") return action === "avalon_login" || env.NODE_ENV !== "production" ? "ok" : "unavailable";
+  // Staged rollout: the legacy direct path stays available until the server
+  // configures a real intake token. Once token mode is requested, never fall back
+  // to accepting an unverified human (or to a weak/malformed token).
+  // The owner login retains its independent gradual rollout policy.
+  const intakeSecret = env.AVALON_INTAKE_TOKEN?.trim() ?? "";
+  if (action !== "avalon_login" && intakeSecret &&
+      (intakeSecret.length < 32 || intakeSecret.length > 256)) return "unavailable";
+  if (status === "disabled") return action === "avalon_login" || !intakeSecret ? "ok" : "unavailable";
   if (status !== "enabled") return "unavailable";
   if (typeof token !== "string" || !token || token.length > 2048) return "invalid";
 
