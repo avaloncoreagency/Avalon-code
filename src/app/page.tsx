@@ -8,7 +8,6 @@ import { AmbientVideo, Effects } from "@/components/public/landing/effects";
 import { GrowthExperience } from "@/components/public/growth/experience";
 import { INTRO_GUARD, LaunchIntro } from "@/components/public/growth/intro";
 import { Journey, Reveal } from "@/components/public/landing/interactive";
-import { MEDIA } from "@/components/public/landing/media";
 import { UNIVERSE } from "@/components/public/landing/universe/copy";
 import u from "@/components/public/landing/universe/universe.module.css";
 import { SiteChrome, qs } from "@/components/public/landing/site-chrome";
@@ -118,7 +117,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       {/* AVALON ULTIMATE 2.0 — the Business Growth Experience: tree → industry → demos → integrated journey. */}
       <GrowthExperience lang={lang} />
 
-      {/* Higgsfield cinematic narrative: four lightweight, swipeable chapters, no duplicated 3D tree. */}
+      {/* Higgsfield cinematic narrative: five swipeable chapters. */}
       <section id="historia" className={s.cinemaStory} aria-labelledby="h-cinema">
         <div className={s.cinemaIntro}>
           <p className={s.cinemaEyebrow}>{CINEMA[lang].eyebrow}</p>
@@ -207,10 +206,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <section id="cotizacion" className={s.section} aria-labelledby="h-quote">
         <div className={s.wrap}>
           <div className={s.contact}>
-            <picture>
-              <source media="(max-aspect-ratio: 1/1)" srcSet="/brand/closing-m.webp" />
-              <img className={s.contactBg} src={MEDIA.closing.src} alt="" width={1920} height={1080} loading="lazy" decoding="async" />
-            </picture>
+            <div className={s.contactArt} aria-hidden="true">
+              <picture>
+                <source media="(max-width: 760px)" srcSet="/brand/u/observatory-mobile.webp" />
+                <img className={s.contactBg} src="/brand/u/observatory-wide.webp" alt="" width={1920} height={824} loading="lazy" decoding="async" />
+              </picture>
+              <AmbientVideo className={s.contactMotion} src="/brand/u/observatory-loop.mp4" />
+            </div>
             <div className={s.contactGrid}>
               <div><p className={s.eyebrow}>{t.contact.eyebrow}</p><h2 id="h-quote" className={s.h2}>{t.contact.title}</h2><p className={s.lead}>{t.contact.lead}</p>
                 <ul className={s.points}>{t.contact.points.map(x => <li key={x}><Icon name="check" size={18} />{x}</li>)}</ul>

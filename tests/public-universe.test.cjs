@@ -147,7 +147,7 @@ test("intro: once per session, skippable, motion-safe and never a trap", () => {
 });
 
 
-test("Higgsfield cinematic story uses the four optimized local scenes, meaningful links and accessible native scroll", () => {
+test("Higgsfield cinematic story uses five optimized local scenes, meaningful links and accessible native scroll", () => {
   const page = read("src/app/page.tsx");
   const css = read("src/components/public/landing/landing.module.css");
   const effects = read("src/components/public/landing/effects.tsx");
@@ -175,4 +175,21 @@ test("Higgsfield cinematic story uses the four optimized local scenes, meaningfu
   const horizonFilm = fs.readFileSync("public/brand/u/horizon-loop.mp4");
   assert.equal(horizonFilm.subarray(4, 8).toString(), "ftyp", "silent Horizon film is an MP4");
   assert.ok(horizonFilm.byteLength < 400_000, "motion enhancement stays below 400 KB");
+});
+
+test("the quote backdrop adds only small local media to the existing form", () => {
+  const page = read("src/app/page.tsx");
+  const quote = page.slice(page.indexOf('<section id="cotizacion"'));
+  assert.match(quote, /observatory-mobile\.webp/);
+  assert.match(quote, /observatory-wide\.webp/);
+  assert.match(quote, /AmbientVideo[^>]*observatory-loop\.mp4/);
+  assert.match(quote, /<QuoteForm lang=\{lang\} initialServices=\{initialServices\}/);
+  for (const poster of ["wide", "mobile"]) {
+    const image = fs.readFileSync(`public/brand/u/observatory-${poster}.webp`);
+    assert.equal(image.subarray(8, 12).toString(), "WEBP");
+    assert.ok(image.byteLength < 180_000);
+  }
+  const video = fs.readFileSync("public/brand/u/observatory-loop.mp4");
+  assert.equal(video.subarray(4, 8).toString(), "ftyp");
+  assert.ok(video.byteLength < 350_000);
 });

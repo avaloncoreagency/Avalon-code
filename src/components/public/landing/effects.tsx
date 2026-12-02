@@ -63,7 +63,7 @@ export function CountUp({ to, suffix = "" }: { to: number; suffix?: string }) {
 }
 
 /** Ambient Higgsfield loop behind a section: lazy, muted, paused off-screen, skipped with reduced motion/data saver. */
-export function AmbientVideo({ src, poster }: { src: string; poster: string }) {
+export function AmbientVideo({ src, poster, className }: { src: string; poster?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null); const [on, setOn] = useState(false);
   useEffect(() => {
     const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
@@ -75,7 +75,7 @@ export function AmbientVideo({ src, poster }: { src: string; poster: string }) {
     }, { rootMargin: "100px 0px" });
     io.observe(el); return () => io.disconnect();
   }, []);
-  return <div className={s.ambient} ref={ref} aria-hidden="true" style={{ backgroundImage: `url(${poster})` }}>
+  return <div className={className ? `${s.ambient} ${className}` : s.ambient} ref={ref} aria-hidden="true" style={poster ? { backgroundImage: `url(${poster})` } : undefined}>
     {on && <video src={src} muted loop playsInline autoPlay preload="none" onPlaying={e => e.currentTarget.setAttribute("data-on", "true")} />}
   </div>;
 }
