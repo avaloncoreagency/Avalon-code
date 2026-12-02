@@ -120,7 +120,21 @@ test('login server action verifies human before requesting Supabase credentials'
   assert.equal(supabaseCalls, 0);
 });
 
-test('login requires explicit click before Cloudflare renders or executes a challenge', () => {
+test('admin login has a single clear heading without security-marketing claims', () => {
+  const login = fs.readFileSync('src/components/auth/login-panel.tsx', 'utf8');
+  const css = fs.readFileSync('src/components/auth/login-panel.module.css', 'utf8');
+  assert.match(login, /<h1 id="admin-login">Admin Login<\/h1>/);
+  assert.match(login, /aria-labelledby="admin-login"/);
+  assert.match(login, /href="\/admin\/forgot-password"/);
+  assert.match(login, /href="\/admin\/signup"/, 'preserves invitation activation');
+  for (const phrase of ['PRIVATE ADMIN PORTAL', 'WELCOME BACK', 'Protected data', 'Datos protegidos', 'SECURE &nbsp;', 'Espacio privado']) {
+    assert.equal(login.includes(phrase), false, phrase);
+  }
+  assert.doesNotMatch(login, /<SecurityIcon|styles\.security|styles\.sideNote|styles\.footer|styles\.platform/);
+  assert.doesNotMatch(css, /\.verifyButton/);
+});
+
+test('Cloudflare renders the native managed widget without an Avalon verification button', () => {
   const login = fs.readFileSync('src/components/auth/login-panel.tsx', 'utf8');
   const human = fs.readFileSync('src/components/auth/human-verification.tsx', 'utf8');
   const page = fs.readFileSync('src/app/login/page.tsx', 'utf8');
@@ -129,20 +143,32 @@ test('login requires explicit click before Cloudflare renders or executes a chal
   assert.match(login, /type="hidden" name="cf-turnstile-response" value=\{humanToken\}/);
   assert.match(login, /humanVerified=\{!turnstileSiteKey \|\| Boolean\(humanToken\)\}/);
   assert.match(login, /disabled=\{pending \|\| !humanVerified\}/);
-  assert.doesNotMatch(login, /className="cf-turnstile"/);
   assert.match(human, /api\.js\?render=explicit/);
-  assert.match(human, /if \(attempt === 0 \|\| !scriptReady\) return;/);
-  assert.match(human, /onClick=\{verify\}/);
-  assert.match(human, /setAttempt\(\(n\) => n \+ 1\)/);
-  assert.match(human, /hidden=\{attempt === 0\}/);
-  assert.match(human, /execution: "execute"/);
+  assert.match(human, /if \(!scriptReady\) return;/);
+  assert.match(human, /widgetId = api\.render\(host, \{/);
+  assert.match(human, /execution: "render"/);
+  assert.match(human, /appearance: "always"/);
+  assert.match(human, /retry: "auto"/);
+  assert.match(human, /"refresh-expired": "auto"/);
+  assert.match(human, /"refresh-timeout": "auto"/);
   assert.match(human, /"response-field": false/);
-  assert.match(human, /action: "avalon_login"/);
-  assert.match(human, /api\.execute\(widgetId\)/);
+  assert.match(human, /action = "avalon_login"/);
+  assert.match(human, /callback: \(token\) =>/);
+  assert.match(human, /"error-callback": \(\) =>/);
   assert.match(human, /"expired-callback": invalidate/);
-  assert.match(human, /"error-callback"/);
   assert.match(human, /api\.remove\(widgetId\)/);
+  assert.doesNotMatch(human, /api\.execute\(/);
+  assert.doesNotMatch(human, /onClick=\{verify\}|human-verify-button|setAttempt/);
   assert.match(page, /TURNSTILE_SITE_KEY/);
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com/);
+});
+
+test('quote and funnel instructions refer to the Cloudflare widget, not an Avalon start button', () => {
+  const quote = fs.readFileSync('src/components/public/quote-form.tsx', 'utf8');
+  const funnel = fs.readFileSync('src/app/f/[slug]/form.tsx', 'utf8');
+  for (const source of [quote, funnel]) {
+    assert.match(source, /verificación de Cloudflare/);
+    assert.doesNotMatch(source, /pulsa «Verificar que soy humano»/);
+  }
 });
