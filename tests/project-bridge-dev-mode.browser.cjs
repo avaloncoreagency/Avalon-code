@@ -65,9 +65,11 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
   }
   const cookie = id => 'base64-'+encode(sessions.get(id));
   for (const id of [null,operator]) {
-    const response = await fetch(origin+BASE+'/repositories',{redirect:'manual',headers:id?{cookie:'sb-127-auth-token='+cookie(id)}:{}});
-    assert.equal(response.status,307);
-    assert.match(response.headers.get('location'), /\/admin\/login/);
+    for (const section of ['repositories','infrastructure']) {
+      const response = await fetch(origin+BASE+'/'+section,{redirect:'manual',headers:id?{cookie:'sb-127-auth-token='+cookie(id)}:{}});
+      assert.equal(response.status,307);
+      assert.match(response.headers.get('location'), /\/admin\/login/);
+    }
   }
   const route = origin+`/api/project-bridge/v1/source/${pid}/${version}`;
   const previewUrl = origin+`/admin/workspace/library/${pid}/preview?version=${version}&page=index.html`;
@@ -181,9 +183,14 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
       await page.reload();
     }
     await page.getByRole('heading',{name:'Fixture repository'}).waitFor();
+    await page.goto(origin+BASE+'/infrastructure');
+    await page.getByRole('heading',{name:/Centro de conexiones|Connection Center/}).waitFor();
+    await page.getByRole('heading',{name:'Cloudflare',exact:true}).waitFor();
+    assert.equal(await page.getByRole('navigation',{name:/Operaciones de infraestructura|Infrastructure operations/}).getByRole('link').count(),3);
+    assert.ok(await page.getByText(/Sin datos verificados|No verified data/).count() >= 1);
     for (const width of [320,375,390,430,768,1440]) {
       await page.setViewportSize({width,height:850});
-      for (const section of ['','bridges','source','repositories','superpowers']) {
+      for (const section of ['','bridges','source','repositories','superpowers','infrastructure']) {
         await page.goto(origin+BASE+'/'+section);
         const overflow = await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
         assert.ok(overflow<=1, `${section} at ${width}px: ${overflow}px`);

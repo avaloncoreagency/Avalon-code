@@ -10,6 +10,7 @@ import { isUuid, MODULE_KEYS } from "@/lib/os/domain";
 import { ownerName } from "@/components/sales/ui";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import { Catalog } from "../catalog";
+import { Infrastructure } from "../infrastructure";
 import s from "../dev-mode.module.css";
 
 const UNKNOWN = ["Datos no disponibles. Intenta de nuevo más tarde.","Data unavailable. Try again later."] as const;
@@ -72,6 +73,8 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
     </>;
   } else if (section === "repositories" || section === "superpowers") {
     content = <Catalog lang={lang} repositories={section === "repositories"} query={query} db={supabase}/>;
+  } else if (section === "infrastructure") {
+    content = <Infrastructure lang={lang}/>;
   } else if (section === "deployments") {
     const [site,projects] = await Promise.all([
       snapshot().catch(() => null),

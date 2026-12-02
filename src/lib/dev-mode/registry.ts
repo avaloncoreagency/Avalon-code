@@ -6,6 +6,7 @@ export const SECTIONS = [
   ["superpowers", "Superpoderes", "Avalon Superpowers"],
   ["repositories", "Repositorios", "Repositories"],
   ["bridges", "Bridges", "Bridges"],
+  ["infrastructure", "Infraestructura", "Infrastructure"],
   ["deployments", "Despliegues", "Deployments"],
   ["recovery", "Seguridad y recuperación", "Security & Recovery"],
   ["activity", "Actividad", "Activity & Logs"],
