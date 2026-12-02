@@ -28,3 +28,9 @@ El antiguo docs/sql/public-intake-role-review.sql queda como fixture histórico 
 - Respaldo de datos y plan de recuperación efectivamente ensayados; evidencia y SHA final conservados.
 
 **Trazabilidad:** Issue #146 (responsable owner:miguel), coordinación #304, revisión por Claude y QA independiente de Codex. La implementación de estos archivos por sí sola no aplica SQL, no activa Turnstile y no certifica producción.
+
+## Requisito de compatibilidad de sesiones y Turnstile
+
+La acción pública usa `createClient({ anonymous: true })` sobre la **clave publishable**, sin cookies y sin `service_role`. Este modo debe ser independiente de la sesión de Miguel/Samuel; la función interna se llama como `anon` incluso si el visitante tiene una sesión del portal en su navegador. La modalidad de administración (`createClient()` normal) sigue leyendo cookies y mantiene RLS. Debe probarse con datos sintéticos tanto para un visitante anónimo como para un propietario conectado.
+
+El código de `verifyHumanToken` para `avalon_quote`/`avalon_funnel` falla cerrado si faltan ambas claves Turnstile en un entorno `NODE_ENV=production`. En ese estado no hay challenge visible y los envíos reciben `unavailable`, **intencionadamente**. **NO FUSIONAR NI DESPLEGAR** sin configurar antes sitio, secreto y hostname exacto en producción y ejecutar comprobaciones negativas; el login de propietarios mantiene su flujo de activación gradual. Este requisito es un gate del release, no una autorización para generar claves o pagar servicios.

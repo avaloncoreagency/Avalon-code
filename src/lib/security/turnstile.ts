@@ -35,7 +35,9 @@ export async function verifyHumanToken(
 ): Promise<"ok" | "invalid" | "unavailable"> {
   const env = options.env ?? process.env;
   const status = turnstileStatus(env);
-  if (status === "disabled") return "ok";
+  // The owner login keeps its legacy rollout path; disabling public anti-bot verification
+  // in an actual production deployment must never silently permit a new submission.
+  if (status === "disabled") return action === "avalon_login" || env.NODE_ENV !== "production" ? "ok" : "unavailable";
   if (status !== "enabled") return "unavailable";
   if (typeof token !== "string" || !token || token.length > 2048) return "invalid";
 
