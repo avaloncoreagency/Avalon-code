@@ -26,7 +26,7 @@ test('database connectivity never masquerades as verified RLS', () => {
 });
 
 test('source date and accepted SQL deny-all cases are explicitly recorded', () => {
-  const reviewed = findings.match(/REVIEWED_AT = "(\\d{4}-\\d{2}-\\d{2})"/)?.[1];
+  const reviewed = findings.match(/REVIEWED_AT = "(\d{4}-\d{2}-\d{2})"/)?.[1];
   assert.ok(reviewed, 'revision date must be ISO-8601');
   assert.ok(reviewed >= "2026-11-12", 'security revision must not regress to an older snapshot');
   assert.match(findings, /crm_private\.finance_access/);
