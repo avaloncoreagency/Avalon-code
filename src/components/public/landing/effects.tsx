@@ -12,19 +12,34 @@ export function Effects() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.matchMedia("(pointer: fine)").matches) return;
     let mag: HTMLElement | null = null, raf = 0, ev: PointerEvent | null = null;
+    const release = () => { if (mag) { mag.style.transform = ""; mag = null; } ev = null; };
     const frame = () => {
       raf = 0; if (!ev) return; const e = ev;
-      const tgt = e.target as Element | null;
-      const spot = tgt?.closest?.("[data-spot]") as HTMLElement | null;
+      const tgt = e.target instanceof Element ? e.target : null;
+      const spot = tgt?.closest("[data-spot]") as HTMLElement | null;
       if (spot) { const r = spot.getBoundingClientRect(); spot.style.setProperty("--mx", `${e.clientX - r.left}px`); spot.style.setProperty("--my", `${e.clientY - r.top}px`); }
-      const m = tgt?.closest?.("[data-magnet]") as HTMLElement | null;
-      if (mag && mag !== m) { mag.style.transform = ""; mag = null; }
-      if (m) { const r = m.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-        m.style.transform = `translate(${dx * .18}px, ${dy * .28}px)`; mag = m; }
+      const m = tgt?.closest("[data-magnet]") as HTMLElement | null;
+      if (mag && mag !== m) release();
+      if (m) {
+        const r = m.getBoundingClientRect();
+        // Gentle movement only: never pull a button out from under a finger/cursor.
+        const dx = Math.max(-9, Math.min(9, (e.clientX - (r.left + r.width / 2)) * .11));
+        const dy = Math.max(-7, Math.min(7, (e.clientY - (r.top + r.height / 2)) * .11));
+        m.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        mag = m;
+      }
     };
     const on = (e: PointerEvent) => { ev = e; if (!raf) raf = requestAnimationFrame(frame); };
+    const leave = () => { cancelAnimationFrame(raf); raf = 0; release(); };
     document.addEventListener("pointermove", on, { passive: true });
-    return () => { document.removeEventListener("pointermove", on); cancelAnimationFrame(raf); };
+    document.addEventListener("pointerleave", leave);
+    window.addEventListener("blur", leave);
+    return () => {
+      document.removeEventListener("pointermove", on);
+      document.removeEventListener("pointerleave", leave);
+      window.removeEventListener("blur", leave);
+      cancelAnimationFrame(raf); release();
+    };
   }, []);
   return null;
 }
