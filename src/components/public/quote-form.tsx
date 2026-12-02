@@ -10,11 +10,11 @@ import s from "@/app/public.module.css";
 const T = {
   es: { company: "Nombre de tu negocio, marca u oficio", name: "Tu nombre", email: "Correo", phone: "Teléfono (opcional)", services: "Herramientas que te interesan (opcional)", message: "¿Qué necesitas lograr? Cuéntanos el problema o resultado que buscas.", send: "Solicitar cotización", sending: "Enviando…",
     ok: "¡Gracias! Recibimos tu solicitud. Un especialista de Avalon la revisará y te contactará.", invalid: "Revisa los campos: correo válido y una descripción de al menos 10 caracteres.", throttled: "Ya recibimos varias solicitudes. Inténtalo más tarde o escríbenos directamente.", unavailable: "No pudimos enviar la solicitud ahora. Tus datos siguen aquí: inténtalo de nuevo en unos minutos.",
-    human: "Antes de enviar, pulsa «Verificar que soy humano». Tus datos siguen aquí.",
+    human: "Antes de enviar, completa la verificación de Cloudflare. Tus datos siguen aquí.",
     privacy: "Si trabajas por tu cuenta, escribe tu profesión en el campo del negocio. Usamos tus datos solo para responder a esta solicitud.", preselected: "Ya marcamos las herramientas que viste. Puedes cambiar la selección." },
   en: { company: "Business, brand or profession", name: "Your name", email: "Email", phone: "Phone (optional)", services: "Tools you are interested in (optional)", message: "What would you like to achieve? Describe the problem or result you want.", send: "Request a quote", sending: "Sending…",
     ok: "Thank you! We received your request. An Avalon specialist will review it and contact you.", invalid: "Please check the fields: a valid email and a description of at least 10 characters.", throttled: "We already received several requests. Please try later or email us directly.", unavailable: "We couldn't send your request right now. Your details are still here: please try again in a few minutes.",
-    human: "Before sending, tap “Verify I am human”. Your details are still here.",
+    human: "Complete the Cloudflare verification before sending. Your details are still here.",
     privacy: "If you work independently, enter your profession in the business field. We only use your data to respond to this request.", preselected: "We selected the tools you explored. You can change your selection." },
 };
 
