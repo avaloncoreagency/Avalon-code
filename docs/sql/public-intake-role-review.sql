@@ -1,3 +1,7 @@
+-- SUPERSEDED FOR RELEASE: do NOT execute this one-step SQL on production.
+-- It revokes the old RPCs before token registration and may interrupt forms.
+-- Use public-intake-prepare-review.sql followed by public-intake-enforce-review.sql
+-- only after restore proof, test data in isolated Preview and explicit owner approval.
 -- Avalon OS · P0.2 Close the direct anonymous path to the public intake RPCs. REVIEW ONLY.
 -- NOT a migration: intentionally excluded from automatic replay. MUST NOT be applied to production until the owners
 -- authorize it separately, with a verified backup, AND the app version that sends the intake token is deployed first
