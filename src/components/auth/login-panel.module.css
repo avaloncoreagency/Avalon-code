@@ -25,16 +25,16 @@
   .brand { width: 100%; min-width: 0; margin-bottom: 20px; }
   .wordmark { font-size: clamp(37px, 11vw, 61px); transform: none; letter-spacing: .035em; }
   .agency { font-size: clamp(11px, 3.4vw, 16px); letter-spacing: .38em; padding-left: .38em; }
-  .brand p { font-size: 10px; letter-spacing: .17em; padding-left: 0; }
+  
   .panel { width: 100%; max-width: 440px; padding: 22px 18px; }
   .panel h1 { font-size: 18px; letter-spacing: .1em; overflow-wrap: anywhere; }
-  .intro { margin-bottom: 20px; }
+  
   .passwordForm input { font-size: 16px; min-height: 48px; }
   .passwordWrap input { padding-right: 96px; }
   .reveal { min-height: 40px; }
   .submit { min-height: 48px; }
-  .platform { max-width: 100%; }
-  .footer { margin-top: 22px; }
+  
+  
 }
 
 /* Native Cloudflare Turnstile is rendered immediately without a separate Avalon button. */
