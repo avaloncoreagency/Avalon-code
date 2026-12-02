@@ -128,7 +128,9 @@ test("public navigation and launch against the local production build", { timeou
           const response = await page.goto(origin + (lang === "en" ? "/?lang=en" : "/"), { waitUntil: "load" });
           assert.equal(response.status(), 200);
           assert.equal(await page.locator("[data-landing]").getAttribute("lang"), lang);
-          assert.match(await page.title(), lang === "en" ? /Websites, CRM/ : /Soluciones digitales/);
+          assert.equal(await page.title(), lang === "en"
+            ? "Avalon Core Agency | Websites, CRM & AI for Business"
+            : "Avalon Core Agency | Agencia de IA y desarrollo digital");
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           assert.ok(overflow <= 1, width + "px " + lang + " overflow " + overflow);
           if (process.env.PUBLIC_EVIDENCE_DIR && lang === "es" && (width === 390 || width === 1440)) {
