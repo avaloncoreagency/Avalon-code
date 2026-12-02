@@ -7,11 +7,11 @@ const fs = require('node:fs');
 const findings = fs.readFileSync('src/lib/security/findings.ts', 'utf8');
 const page = fs.readFileSync('src/app/admin/security/page.tsx', 'utf8');
 
-test('risk register covers R-01 through R-25 without duplicates', () => {
+test('risk register covers every sequential ID, including new findings, without duplicates', () => {
   const ids = [...findings.matchAll(/id: "(R-\d{2})"/g)].map(m => m[1]);
-  assert.equal(ids.length, 25);
+  assert.ok(ids.length >= 26, 'do not silently drop existing security findings');
   assert.equal(new Set(ids).size, ids.length);
-  for (let n = 1; n <= 25; n++) assert.ok(ids.includes(`R-${String(n).padStart(2, '0')}`));
+  for (let n = 1; n <= ids.length; n++) assert.ok(ids.includes(`R-${String(n).padStart(2, '0')}`), 'missing risk ' + n);
 });
 
 test('counts of open risks exclude implemented-but-unverified findings', () => {
@@ -26,7 +26,9 @@ test('database connectivity never masquerades as verified RLS', () => {
 });
 
 test('source date and accepted SQL deny-all cases are explicitly recorded', () => {
-  assert.match(findings, /REVIEWED_AT = "2026-11-12"/);
+  const reviewed = findings.match(/REVIEWED_AT = "(\\d{4}-\\d{2}-\\d{2})"/)?.[1];
+  assert.ok(reviewed, 'revision date must be ISO-8601');
+  assert.ok(reviewed >= "2026-11-12", 'security revision must not regress to an older snapshot');
   assert.match(findings, /crm_private\.finance_access/);
   assert.match(findings, /crm_radar_worker_config/);
   assert.match(findings, /pg_net/);
