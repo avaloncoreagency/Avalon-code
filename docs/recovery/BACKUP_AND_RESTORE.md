@@ -1,6 +1,6 @@
 # Respaldos y restauración: procedimiento (Operation Phoenix, CP9)
 
-**Estado: NO VERIFICADO.** No se ha probado ninguna restauración real. El 2026-11-13 los conectores de Supabase y Vercel no respondían (503 y timeout) en la sesión de Claude. No se declarará «BACKUP VERIFIED» hasta haber restaurado de verdad en un entorno aislado.
+**Restauración de producción pendiente.** El ensayo sintético con PostgreSQL 17 del 2 de diciembre de 2026 restauró la base de prueba y aplicó las diez migraciones de #371. La verificación de producción requiere generar y restaurar la copia lógica de DB/Auth en un destino aislado.
 
 ## 1. Qué hay que comprobar (requiere acceso del owner)
 
@@ -12,37 +12,32 @@
 | Dev Bridge | Actions → artefactos de `dev-bridge-sync` (ahora solo manual) | Último checkpoint cifrado; **no borrar** artefactos ni secretos |
 | Vercel | Proyecto `avalon-core-agency` → Deployments | Despliegue anterior marcado como *rollback candidate*. Vuelta atrás: **Promote to Production** sobre él |
 
-## 2. Respaldo lógico antes de migrar producción (no tiene coste)
+## 2. Respaldo lógico antes de publicar
 
-Desde una máquina del owner, con la cadena de conexión de Supabase (Dashboard → Connect). **Nunca** pegarla en chats ni en el repositorio.
+Usa un equipo privado autorizado con `pg_dump` de la misma versión mayor que el servidor o una compatible más reciente. Comprueba el proyecto en **Supabase → Connect**. Usa la conexión directa si hay IPv6 o **Session pooler** en el puerto 5432. Usa la cadena sin contraseña y deja que PostgreSQL la solicite de forma interactiva. En un entorno de mantenimiento administrado, vincula la credencial a través del gestor privado de secretos. El acceso de metadatos, la clave publicable y el token de administración no sustituyen la conexión PostgreSQL.
+
+En el directorio privado designado para el respaldo, ejecuta lo siguiente en Bash. Sustituye la URI por la que muestra **Connect**, sin contraseña. `sslrootcert=system` requiere un cliente PostgreSQL compatible.
 
 ```bash
-pg_dump "$SUPABASE_DB_URL" --schema-only --schema=public --schema=crm_private --schema=os_private -f avalon-schema-$(date +%F).sql
-pg_dump "$SUPABASE_DB_URL" --data-only --schema=public --schema=crm_private --schema=os_private -f avalon-data-$(date +%F).sql
+set -euo pipefail
+umask 077
+archive="avalon-db-auth-$(date -u +%Y%m%dT%H%M%SZ).dump"
+connection='postgresql://USER@SESSION_POOLER_HOST:5432/postgres?sslmode=verify-full&sslrootcert=system'
+pg_dump --password --format=custom --lock-wait-timeout=10s --dbname="$connection" --file="$archive.partial"
+pg_restore --list "$archive.partial" > "$archive.contents"
+mv "$archive.partial" "$archive"
+sha256sum "$archive" > "$archive.sha256"
 ```
 
-Guardar ambos archivos fuera del repositorio, en el almacenamiento privado del owner. **Contienen datos de clientes.**
+La copia completa incluye las tablas de Auth y los metadatos de Storage si la cuenta puede leerlos. Verifica que el inventario incluye los esquemas esperados y las entradas de datos de Auth y del negocio antes de aceptarla. Trátala como datos de producción. Conserva copia, inventario y huella cifrados en almacenamiento privado. Los bytes de Storage, los roles del clúster y la configuración externa de Auth, SMTP y Edge Functions se comprueban aparte.
 
-## 3. Prueba de restauración (solo en un entorno aislado; nunca sobre producción)
+## 3. Prueba de recuperación y migraciones
 
-1. **Destino:** un proyecto de Supabase vacío de pruebas o una rama de base de datos.
-2. **Esquema:**
-
-   ```bash
-   psql "$TEST_DB_URL" -f avalon-schema-<fecha>.sql
-   ```
-
-3. **Datos:** cargar únicamente datos sintéticos. **No** copiar datos reales a staging. Si el owner autoriza una prueba con su volcado real, debe hacerse en un proyecto privado que se elimine al terminar.
-4. **Integridad:** ejecutar `scripts/recovery/schema-fingerprint.sql` en el destino y compararlo con la huella de producción:
-
-   ```bash
-   node scripts/recovery/compare-fingerprint.cjs prod.json restaurado.json
-   ```
-
-   Debe dar 0 diferencias.
-5. **RLS:** con un owner sintético y un usuario no autorizado, comprobar las lecturas de `crm_leads`, `os_project_versions` y `crm_client_costs`. El usuario no autorizado debe ver 0 filas o recibir un error de permisos.
-6. **Proyectos:** restaurar una versión con `os_project_restore_version` y descargar su paquete.
-7. **Registrar el resultado** en este documento: fecha, quién lo hizo, diferencias encontradas y tiempos.
+1. Verifica la huella del archivo y el inventario de Storage. Prepara una instancia local aislada con versiones compatibles de PostgreSQL y de las extensiones, sin salida a proveedores ni acceso desde producción. Conserva los roles esperados y desactiva integraciones salientes durante el ensayo.
+2. Restaura en una base vacía con `pg_restore --exit-on-error`. Registra los errores de permisos, roles o extensiones y resuélvelos en el destino antes de aceptar la restauración.
+3. Compara esquema, ledger, cuentas, identidades, membresías, registros críticos y metadatos de Storage usando totales y restricciones. Comprueba lecturas con un propietario sintético y un rol sin autorización. Mantén detalles sensibles fuera de la evidencia compartida.
+4. Ensaya únicamente las migraciones pendientes, en orden, para el SHA candidato. Comprueba compatibilidad con el despliegue actual, conteos, integridad, privilegios y las rutas privadas antes de solicitar el GO.
+5. Registra fecha, SHA de aplicación, huella del respaldo, alcance, resultado, diferencias justificadas y versión de PostgreSQL. Distingue ensayo sintético, copia generada y restauración real verificada.
 
 ## 4. Vuelta atrás de la aplicación (Vercel)
 

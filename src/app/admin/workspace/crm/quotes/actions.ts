@@ -46,15 +46,15 @@ export async function createQuote(form: FormData) {
   const leadId = uuidField(form, "lead_id");
   const requestKey = uuidField(form, "request_key");
   const from = field(form, "from");
-  const retry = BASE + "/new?lead=" + (leadId ?? "");
-  if (!leadId || !requestKey) back(BASE, { error: "invalid" });
+  if (!leadId || !requestKey) return { error: "invalid" };
   const payload = parsePayload(form);
-  if (!payload) back(retry, { error: "fields" });
+  if (!payload) return { error: "fields" };
   const { data, error } = await supabase.rpc("crm_quote_create", {
     p_lead: leadId, p_request_key: requestKey, p_content: payload.content, p_internal: payload.internal, p_sha256: payload.digest,
   });
   const result = data as { quote_id?: string; existing?: boolean } | null;
-  if (error || !result?.quote_id) back(retry, { error: dbCode(error) });
+  // Return recoverable failures to the mounted editor so its content and request key survive a retry.
+  if (error || !result?.quote_id) return { error: dbCode(error) };
   revalidatePath(BASE);
   back(BASE + "/" + result.quote_id, { ok: result.existing ? "existing" : "created", ...(from === "client" ? { from } : {}) });
 }
@@ -63,15 +63,15 @@ export async function reviseQuote(form: FormData) {
   const { supabase } = await ownerForAction();
   const quoteId = uuidField(form, "quote_id");
   const expected = Number(field(form, "expected_version"));
-  if (!quoteId || !Number.isInteger(expected) || expected < 1) back(BASE, { error: "invalid" });
+  if (!quoteId || !Number.isInteger(expected) || expected < 1) return { error: "invalid" };
   const here = BASE + "/" + quoteId;
   const payload = parsePayload(form);
-  if (!payload) back(here + "/edit", { error: "fields" });
+  if (!payload) return { error: "fields" };
   const note = field(form, "note").trim().slice(0, 1000);
   const { data, error } = await supabase.rpc("crm_quote_revise", {
     p_quote: quoteId, p_expected_version: expected, p_content: payload.content, p_internal: payload.internal, p_sha256: payload.digest, p_note: note,
   });
-  if (error || typeof data !== "number") back(here + "/edit", { error: dbCode(error) });
+  if (error || typeof data !== "number") return { error: dbCode(error) };
   revalidatePath(here);
   back(here, { ok: "revised" });
 }
@@ -103,4 +103,16 @@ export async function deleteQuote(form: FormData) {
   revalidatePath(BASE);
   revalidatePath("/admin/workspace/crm/clients");
   back(BASE, { ok: "deleted" });
+}
+
+export async function linkVerifiedContract(form: FormData) {
+  const {supabase} = await ownerForAction();
+  const id = uuidField(form,"quote_id");
+  if (!id || form.get("matched") !== "yes") back(BASE, {error:"invalid"});
+  const {error} = await supabase.rpc("crm_link_verified_quote_contract", {
+    p_quote:id, p_revision:uuidField(form,"revision"), p_contract:uuidField(form,"contract_id")
+  });
+  if (error) back(BASE+"/"+id, {error:dbCode(error)});
+  revalidatePath(BASE+"/"+id);
+  back(BASE+"/"+id,{ok:"contract-linked"});
 }

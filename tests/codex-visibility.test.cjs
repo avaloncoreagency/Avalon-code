@@ -14,12 +14,16 @@ test("Avalon OS presents the existing Codex-backed tools with current names", ()
   for (const path of [
     "/admin/workspace/crm/clients",
     "/admin/workspace/crm/leads",
-    "/admin/dev-bridge",
     "/admin/security",
   ]) {
     assert.ok(dashboard.includes(`href="${path}"`), `Missing quick access: ${path}`);
   }
-  assert.ok(suite.includes('href="/admin/dev-bridge"'), "Dev Bridge stays in the owner sidebar");
+  assert.doesNotMatch(suite, /href="\/admin\/(dev-bridge|creative-bridge|workspace\/library)"/);
+  const registry = source("src/lib/dev-mode/registry.ts");
+  assert.match(registry, /\["Dev Bridge", "\/admin\/dev-bridge"/);
+  assert.match(registry, /\["Project Bridge", LIBRARY/);
+  assert.match(registry, /\["Creative Bridge", "\/admin\/creative-bridge"/);
+  assert.match(source("src/app/admin/settings/page.tsx"), /href=\{DEV_MODE\}/);
   const tools = source("src/components/crm/navigation.tsx");
   // Radar is hibernated (owner directive 2026-11-20): listed only when the server-side switch is explicitly enabled.
   assert.match(tools, /const showRadar = radar \?\? radarExternalEnabled\(\);/, "Radar appears only behind the server switch");

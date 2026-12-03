@@ -47,10 +47,8 @@ const tools = [
   ["kpis", "/admin/workspace/crm/kpis", "Estadísticas", "Analytics"],
   ["notifications", "/admin/workspace/crm/notifications", "Avisos", "Notifications"],
   ["activity", "/admin/workspace/crm/activity", "Centro de actividad", "Activity center"],
-  // Development work ledger (Dev Bridge 3.0) — separate from the commercial activity center above.
-  ["dev-ledger", "/admin/dev-bridge/ledger", "Registro de desarrollo", "Development ledger"],
   ["settings", "/admin/workspace/crm/settings", "Configuración", "Settings"],
-  ["communications", "/admin/settings/communications", "Comunicaciones con clientes", "Client communications"],
+  ["client-communications", "/admin/settings/communications", "Comunicaciones con clientes", "Client communications"],
   ["ai-usage", "/admin/workspace/crm/ai-usage", "Uso de IA", "AI usage"],
 ] as const;
 /** Radar is hibernated: it is only offered when the server-side switch is explicitly enabled (see RADAR_REACTIVATION_PLAN.md). */
@@ -62,8 +60,10 @@ const radarTool = ["hunter", "/admin/workspace/crm/hunter", "Radar / Lead Hunter
  */
 export function CrmTools({ lang = "es", active, radar }: { lang?: Lang; active?: string; radar?: boolean }) {
   const showRadar = radar ?? radarExternalEnabled();
+  const selectedSecondary = active !== "new" && !daily.some(tab => tab.slug === active)
+    && (tools.some(([key]) => key === active) || (showRadar && active === "hunter"));
   return (
-    <details className={s.tools}>
+    <details className={s.tools} open={selectedSecondary ? true : undefined}>
       <summary>{pick(lang, "Más herramientas del CRM", "More CRM tools")}</summary>
       <nav className={s.toolLinks} aria-label={pick(lang, "Herramientas secundarias del CRM", "Secondary CRM tools")}>
         {[...tools, ...(showRadar ? [radarTool] : [])].map(([key, href, es, en]) => (

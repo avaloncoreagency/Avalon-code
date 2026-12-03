@@ -33,7 +33,7 @@
     "@supabase/supabase-js": "2.57.0",
     "ajv": "6.15.0",
     "leaflet": "1.9.4",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "nodemailer": "^10.6.1",
     "react": "19.1.10",
     "react-dom": "19.1.10",
@@ -48,7 +48,7 @@
     "@types/react-dom": "19.1.0",
     "@types/three": "0.169.0",
     "eslint": "9.34.0",
-    "eslint-config-next": "15.5.28",
+    "eslint-config-next": "15.5.29",
     "typescript": "5.9.2"
   },
   "overrides": {

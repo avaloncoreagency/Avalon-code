@@ -31,3 +31,7 @@ No deployment or production promotion is claimed by this change. Preview environ
 External uptime, visits, collected sales, provider spend, automatic test execution, payment/order actions and automatic ChatGPT/Claude execution are NOT connected. The UI explicitly says so. Stored metrics, manual tests and requests are not represented as live provider telemetry. Existing tool editors remain the places where actual product content is edited.
 
 Before release: full lint/typecheck/build, all regression suites, isolated database write/reload checks, mobile/desktop visual inspection, nonowner denial, concurrent edit conflict, wrong-project export denial, and a real owner session. Keep the last healthy deployment for rollback. Reverting this code must not delete saved settings or CRM notes.
+
+## SOURCE-OWNERSHIP-001
+
+Before final technical delivery, record recoverable editable source against the canonical product and exact version, with build, test and private recovery evidence. Apply the source ownership and acquisition procedures in [Developer Mode](/docs/dev-mode/EVOLUTION.md).

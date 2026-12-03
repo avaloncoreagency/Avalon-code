@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Icon } from "@/components/suite/icons";
+import { DEV_MODE } from "@/lib/dev-mode/registry";
 import { Suite } from "@/components/suite/suite";
 import { PageHeader, Panel, Badge } from "@/components/os/ui";
 import { LanguageSwitch } from "@/components/suite/language-switch";
@@ -24,13 +27,17 @@ export default async function SettingsPage() {
   ];
   const flags = [
     { label: pick(lang, "Acceso con contraseña", "Password sign-in"), on: true },
-    { label: "Google OAuth (APP_ORIGIN)", on: Boolean(process.env.APP_ORIGIN) },
     { label: pick(lang, "Firma de enlaces de invitación/recuperación", "Invitation/recovery link signing"), on: (process.env.AUTH_FLOW_SECRET ?? "").length >= 32 },
   ];
   const tone = (state: string | null) => (state === null ? "ok" : state === "schema_pending" ? "warn" : "danger");
   return (
     <Suite active="settings">
       <PageHeader eyebrow={pick(lang, "Cuenta", "Account")} title={pick(lang, "Configuración", "Settings")} description={pick(lang, "Estado del sistema, preferencias e integraciones. Los cambios de infraestructura requieren aprobación de los propietarios.", "System status, preferences and integrations. Infrastructure changes require owner approval.")} />
+      <Panel title={pick(lang,"Opciones de desarrollo","Development options")} id="developer-mode">
+        <p>{pick(lang,"Dev Mode reúne código fuente, repositorios, superpoderes y los bridges de Avalon. Dev Bridge y su registro de desarrollo están dentro de este espacio.","Dev Mode brings together source code, repositories, superpowers and Avalon's bridges. Dev Bridge and its development ledger are inside this workspace.")}</p>
+        <Link className={s.button} href={DEV_MODE}><Icon name="blueprint"/> {pick(lang,"Abrir Dev Mode","Open Dev Mode")}</Link>
+        <p className={s.meta}>{pick(lang,"Acceso para propietarios. Consultar o registrar recursos no instala código ni activa servicios.","Owner access. Browsing or registering resources does not install code or activate services.")}</p>
+      </Panel>
       <div className={s.split}>
         <div>
           <Panel title={pick(lang, "Estado del sistema", "System status")} id="status">

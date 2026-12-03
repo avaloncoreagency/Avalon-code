@@ -242,7 +242,7 @@ const LABELS: Record<string, [string, string]> = {
   low: ["Baja", "Low"], normal: ["Normal", "Normal"], high: ["Alta", "High"], urgent: ["Urgente", "Urgent"],
   open: ["Abierta", "Open"], delivered: ["Entregada", "Delivered"],
   one_time: ["Pago único", "One-time"], monthly: ["Mensual", "Monthly"], annual: ["Anual", "Annual"], installments: ["Plazos", "Installments"], mixed: ["Mixta", "Mixed"],
-  pending_signature: ["Pendiente de firma", "Pending signature"], signed: ["Firmado", "Signed"],
+  pending_signature: ["Pendiente de firma", "Pending signature"], signed: ["Firma reportada", "Signature reported"],
   not_started: ["Sin iniciar", "Not started"], confirmed: ["Confirmada", "Confirmed"],
   transfer: ["Transferencia", "Transfer"], card: ["Tarjeta", "Card"], cash: ["Efectivo", "Cash"], other: ["Otro", "Other"],
   ach: ["ACH", "ACH"], wire: ["Wire", "Wire"], zelle: ["Zelle", "Zelle"], check: ["Cheque", "Check"], paypal: ["PayPal", "PayPal"],
@@ -256,7 +256,7 @@ const LABELS: Record<string, [string, string]> = {
 };
 export const label = (lang: Lang, key: string) => LABELS[key]?.[lang === "es" ? 0 : 1] ?? key;
 export const tone = (key: string) =>
-  ["done", "delivered", "signed", "active", "paid", "verified", "won"].includes(key) ? "ok" : ["blocked", "urgent", "overdue", "disputed", "lost", "chargeback"].includes(key) ? "danger"
+  ["done", "delivered", "active", "paid", "verified", "won"].includes(key) ? "ok" : ["blocked", "urgent", "overdue", "disputed", "lost", "chargeback"].includes(key) ? "danger"
     : ["in_progress", "high"].includes(key) ? "info" : ["cancelled", "archived", "low"].includes(key) ? "neutral" : "warn";
 
 export function money(lang: Lang, value: number | string | null | undefined, currency = "USD") {

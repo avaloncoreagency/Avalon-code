@@ -15,7 +15,7 @@ export type Finding = {
   title: [es: string, en: string]; location: string; fix: [es: string, en: string]; evidence: string;
 };
 
-export const REVIEWED_AT = "2026-12-02";
+export const REVIEWED_AT = "2026-12-03";
 
 export const FINDINGS: Finding[] = [
   {
@@ -166,7 +166,7 @@ export const FINDINGS: Finding[] = [
     title: ["Historial de migraciones de producción por reconciliar con ramas activas", "Production migration history must be reconciled with active branches"],
     location: "supabase/migrations · Supabase migration history",
     fix: ["Comparar versiones y dependencias antes de aplicar cualquier SQL; no ejecutar migraciones en producción en esta rama.", "Compare versions and dependencies before applying SQL; no production migrations in this branch."],
-    evidence: "2026-12-02: 73 migraciones productivas, incluidas Staff y MFA opt-in; candidato #371 trae cambios pendientes de integración. Main Supabase figura MIGRATIONS_FAILED pese a ACTIVE_HEALTHY.",
+    evidence: "2026-12-03: #371 integrado; 83 migraciones en repo y producción, 28 versiones idénticas, 55 distintas por lado. Equivalencia de esquema pendiente; rama principal MIGRATIONS_FAILED pese a ACTIVE_HEALTHY.",
   },
   {
     id: "R-22", severity: "medium", status: "accepted", area: "Managers (fuera de v1)",

@@ -28,6 +28,8 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
   }
   await db.query('insert into crm_private.finance_access(user_id) values($1)', [OWNER]);
   await db.exec(`set request.jwt.claim.sub='${OWNER}'; set role authenticated;`);
+  await db.query("update crm_service_catalog set suggested_price=900 where code='desarrollo-web'");
+  await db.query("update crm_service_catalog set offer_status='approved' where code='desarrollo-web'");
   await db.query("insert into office_profiles(user_id,display_name,title) values($1,$2,'Cofundador')", [OWNER, SIGNER]); // own profile only
   const one = async (q, p) => (await db.query(q, p)).rows[0];
   const client = (await one("insert into crm_clients(legal_name,trade_name,source,owner_id) values($1,$1,'Manual',$2) returning id", [COMPANY, OWNER])).id;
@@ -80,6 +82,10 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
   assert.equal(await page.locator('[data-onboarding-stage]').getAttribute('data-onboarding-stage'), 'preparation');
   const row = await one('select client_id, sale_id from crm_client_onboardings where id=$1', [onboardingId]);
   assert.deepEqual([row.client_id, row.sale_id], [client, sale.sale_id], 'onboarding hangs off crm_clients.id and the sale');
+  const onboardingUrl = page.url();
+  await page.goto(`${origin}/admin/workspace/crm/onboarding?stage=build`);
+  assert.equal(await eligible.count(), 0, 'a stage filter cannot make an onboarded sale eligible again');
+  await page.goto(onboardingUrl);
 
   // 2. Product, issued invoice and the real https URL.
   const details = page.locator('form').filter({ has: page.locator('input[name="live_url"]') });
@@ -187,6 +193,30 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
   const cfg = await one('select support_hours, updated_by, invite_sender_email, invite_sender_status from avalon_company_settings');
   assert.deepEqual([cfg.support_hours, cfg.updated_by, cfg.invite_sender_email, cfg.invite_sender_status], ['Lunes a viernes 9:00–17:00 (QA)', OWNER, 'avalonacoreagency@gmail.com', 'unverified']);
 
+  // A delivered marketing service has a recipient and delivery evidence, but no hosted URL.
+  await db.exec(`set request.jwt.claim.sub='${OWNER}'; set role authenticated;`);
+  let marketing;
+  try {
+    marketing = (await one("insert into crm_client_onboardings(client_id,product_type,title,commercial_owner_id) values($1,'marketing','Campaña QA',$2) returning id", [client, OWNER])).id;
+    await db.query("update crm_client_onboardings set stage='delivered',qa_passed=true,delivery_approved_by=$2,delivered_at=now(),delivered_to='Laura QA' where id=$1", [marketing, OWNER]);
+  } finally {
+    await db.exec('reset role');
+  }
+  await page.goto(`${origin}/admin/workspace/crm/onboarding/${marketing}`);
+  for (const language of ['es', 'en']) {
+    await prep.locator('select[name="kind"]').selectOption('delivery_notice');
+    await prep.locator('select[name="lang"]').selectOption(language);
+    await prep.getByRole('button', { name: 'Preparar mensaje' }).click();
+    await page.waitForURL(u => u.searchParams.get('ok') === 'email_prepared');
+    await page.reload();
+    const draft = await one("select to_email,body_text,status from crm_email_outbox where onboarding_id=$1 and kind='delivery_notice' and lang=$2", [marketing, language]);
+    assert.equal(draft.to_email, 'laura.qa@example.invalid');
+    assert.equal(draft.status, 'prepared');
+    assert.match(draft.body_text, /Campaña QA/);
+    assert.doesNotMatch(draft.body_text, /Dirección de acceso|Access URL|null/);
+    await page.goto(`${origin}/admin/workspace/crm/onboarding/${marketing}`);
+  }
+
   // 9. Responsive: no horizontal page scroll.
   // 8b. Owner document library: department packs visible to owners, every document pending (never distributed).
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -213,10 +243,16 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
     }
     if (width === 390) await page.screenshot({ path: `${DIR}/onboarding-390.png`, fullPage: true });
   }
+  await db.query(`insert into crm_client_onboardings(client_id, title, product_type, created_by, updated_at)
+    select $1, 'Onboarding sintético ' || n, 'website', $2, now() + interval '1 minute' from generate_series(1, 101) n`, [client, OWNER]);
+  await page.goto(`${origin}/admin/workspace/crm/onboarding`);
+  assert.equal(await page.locator('[data-onboarding]').count(), 100, 'fixture fills the visible list');
+  assert.equal(await page.locator(`a[href$="/onboarding/${onboardingId}"]`).count(), 0, 'the original onboarding is outside the 100 visible rows');
+  assert.equal(await eligible.count(), 0, 'an onboarding outside the visible list still makes its sale ineligible');
   assert.deepEqual(errors, [], 'no client-side errors');
 });
 
-// Production today does NOT have migration 20261124140000: every new page must render (no HTTP 500) and say so.
+// Reconstruct the historical schema without onboarding to exercise graceful degradation.
 test('Client experience pages degrade honestly before migration 20261124140000', { timeout: 300000 }, async t => {
   if (process.env.CLIENT_EXPERIENCE_BROWSER !== '1') return t.skip('CLIENT_EXPERIENCE_BROWSER=1 required');
   const { PGlite } = require('@electric-sql/pglite'), { startBridge } = require('./support/rest-bridge.cjs');
@@ -224,7 +260,10 @@ test('Client experience pages degrade honestly before migration 20261124140000',
   await db.exec(fs.readFileSync('tests/sql/00_supabase_stub.sql', 'utf8'));
   await db.query('insert into auth.users(id,email) values($1,$2)', [OWNER, 'client-experience-qa@example.invalid']);
   for (const f of fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql') && !f.startsWith('20261124140000') && !f.startsWith('20261124190000') && !f.startsWith('20261124200000') && !f.startsWith('20261125100000')
-    && !f.startsWith('20261125120000') && !f.startsWith('20261125120100') && !f.startsWith('20261125140000')).sort()) {
+    && !f.startsWith('20261125120000') && !f.startsWith('20261125120100') && !f.startsWith('20261125140000')
+     // Convergence depends on the deliberately absent outbox; its termination guard
+     // also depends on convergence's contract columns, absent in this historical schema.
+     && !f.startsWith('20261126100000') && !f.startsWith('20261130170530')).sort()) {
     await db.exec(fs.readFileSync('supabase/migrations/' + f, 'utf8'));
     if (f.startsWith('20261102053022')) await db.query("insert into agency_memberships(user_id,role) values($1,'owner')", [OWNER]);
   }
@@ -245,7 +284,7 @@ test('Client experience pages degrade honestly before migration 20261124140000',
   t.after(() => require('./support/stop-child.cjs')(child));
   for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/login')).status < 500) break; } catch {} if (i === 149) assert.fail(log); await new Promise(r => setTimeout(r, 100)); }
   const cookie = 'sb-127-auth-token=base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') + '; avalon-lang=es';
-  for (const [path, text] of [['/admin/workspace/crm/onboarding', /migración 20261124140000/], [`/admin/workspace/crm/onboarding/00000000-0000-4000-8000-000000000001`, /migración 20261124140000/],
+  for (const [path, text] of [['/admin/workspace/crm/onboarding', /no encuentra la estructura de datos requerida/], [`/admin/workspace/crm/onboarding/00000000-0000-4000-8000-000000000001`, /no encuentra la estructura de datos requerida/],
     [`/admin/workspace/crm/clients/${client}`, /Requiere la migración 20261124140000/], ['/admin/settings/communications', /Migración 20261124140000 pendiente/]]) {
     const r = await fetch(origin + path, { headers: { cookie }, redirect: 'manual' });
     const body = await r.text();

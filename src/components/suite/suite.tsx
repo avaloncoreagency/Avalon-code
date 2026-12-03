@@ -34,7 +34,13 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
   const lang = await getLang();
   const collapsed = (await cookies()).get("avalon-sidebar")?.value === "collapsed";
   const today = new Date().toISOString().slice(0, 10);
-  const overdue = await countRows(session.supabase, "os_marketing_items", [["lt", "planned_for", today], ["not_in", "status", ["published", "cancelled"]]]);
+  const [overdue, office, inbox, presence] = await Promise.all([
+    countRows(session.supabase, "os_marketing_items", [["lt", "planned_for", today], ["not_in", "status", ["published", "cancelled"]]]),
+    session.supabase.from("office_profiles").select("display_name,title,photo_sha256").eq("user_id",session.user.id).maybeSingle(),
+    session.supabase.from("crm_notifications").select("id,severity,category,title,body,link,created_at", { count:"exact" })
+      .eq("recipient_id",session.user.id).is("read_at",null).order("created_at",{ascending:false}).limit(20),
+    loadStaffPresence(session.supabase, [session.user.id]),
+  ]);
 
   const notifications: ChromeNotification[] = [];
   if (overdue.error === "schema_pending") {
@@ -43,12 +49,6 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
     notifications.push({ tone: "danger", text: pick(lang, `${overdue.count} contenido(s) de marketing con fecha vencida.`, `${overdue.count} marketing item(s) past their planned date.`), href: "/admin/workspace/marketing-hub" });
   }
 
-  const [office, inbox, presence] = await Promise.all([
-    session.supabase.from("office_profiles").select("display_name,title,photo_sha256").eq("user_id",session.user.id).maybeSingle(),
-    session.supabase.from("crm_notifications").select("id,severity,category,title,body,link,created_at", { count:"exact" })
-      .eq("recipient_id",session.user.id).is("read_at",null).order("created_at",{ascending:false}).limit(20),
-    loadStaffPresence(session.supabase, [session.user.id]),
-  ]);
   const name = personDisplayName({email: session.user.email, display_name: office.data?.display_name}, displayName(session.user));
   const photoHash = office.data?.photo_sha256 ?? null;
   const photoUrl = photoHash ? `/admin/workspace/crm/office/photo/${session.user.id}?v=${photoHash}` : null;
@@ -60,7 +60,7 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
   const section = current ? current.name : pick(lang, sectionNames[active]?.es ?? "Dashboard", sectionNames[active]?.en ?? "Dashboard");
   const logout = (
     <form action={signOut} className={s.logoutForm}>
-      <button type="submit" className={s.navItem}>
+      <button type="submit" className={s.navItem} aria-label={pick(lang, "Cerrar sesión", "Sign out")} title={pick(lang, "Cerrar sesión", "Sign out")}>
         <Icon name="logout" /><span className={s.navLabel}>{pick(lang, "Cerrar sesión", "Sign out")}</span>
       </button>
     </form>
@@ -79,8 +79,7 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
           <Icon name={m.icon} /><span className={s.navLabel}>{m.name}</span>
         </Link>
       ))}
-      <Link className={s.navItem} href="/admin/dev-bridge" aria-current={active === "dev-bridge" ? "page" : undefined}><Icon name="blueprint" /><span className={s.navLabel}>Dev Bridge</span></Link>
-      <Link className={s.navItem} href="/admin/staff" aria-current={active === "staff" ? "page" : undefined}><Icon name="profile" /><span className={s.navLabel}>{"AGENT PORTAL"}</span></Link>
+      <Link className={s.navItem} href="/admin/staff" title="AGENT PORTAL" aria-label="AGENT PORTAL" aria-current={active === "staff" ? "page" : undefined}><Icon name="profile" /><span className={s.navLabel}>{"AGENT PORTAL"}</span></Link>
       <p className={s.navGroup}>{pick(lang, "Cuenta", "Account")}</p>
       <Link className={s.navItem} aria-current={active === "settings" ? "page" : undefined} href="/admin/settings" title={pick(lang, "Configuración", "Settings")}>
         <Icon name="settings" /><span className={s.navLabel}>{pick(lang, "Configuración", "Settings")}</span>
@@ -103,8 +102,9 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
       notifications={notifications}
       initialStaffNotices={staffNotices}
       initialUnread={unread}
+      initialNoticeError={Boolean(inbox.error)}
       initialPresence={presence.byUser[session.user.id] ?? INACTIVE}
-      schemaReady={overdue.error !== "schema_pending"}
+      moduleStatus={overdue.error === null ? "ready" : overdue.error === "schema_pending" ? "schema_pending" : "unavailable"}
       nav={nav}
       logout={logout}
     >

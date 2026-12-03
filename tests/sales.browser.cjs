@@ -9,6 +9,7 @@ const { createServer } = require('node:http');
 const fs = require('node:fs');
 const { PGlite } = require('@electric-sql/pglite');
 const { startBridge } = require('./support/rest-bridge.cjs');
+const approveFixtureOffers = require('./helpers/approve-fixture-offers.cjs');
 
 const MIGUEL = '00000000-0000-4000-8000-0000000000a1';
 const SAMUEL = '00000000-0000-4000-8000-0000000000b2';
@@ -46,6 +47,7 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
     await db.exec(fs.readFileSync(`supabase/migrations/${file}`, 'utf8'));
     if (file.startsWith('20261102053022')) await db.exec(`insert into agency_memberships(user_id,role) values('${MIGUEL}','owner'),('${SAMUEL}','owner');`);
   }
+  await approveFixtureOffers(db,MIGUEL,[['desarrollo-web',2000],['recepcionista-ia',1500],['marketing-mensual',700],['crm-personalizado',3000]]);
   const users = new Map();
   const session = (id, email) => {
     const user = { id, email, aud: 'authenticated', role: 'authenticated', app_metadata: { provider: 'email' }, user_metadata: {}, identities: [], created_at: '2026-01-01T00:00:00Z' };
@@ -935,6 +937,7 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
     for (const route of ['/admin/workspace/crm/sales', '/admin/workspace/crm/clients/' + clientId, '/admin/workspace/crm/calendar?date=2026-11-22']) {
       await matrix.goto(origin + route);
       const primary = matrix.getByRole('navigation', { name: 'CRM primary sections' }).first();
+      assert.equal(await matrix.locator('nav[aria-label="Secondary CRM tools"] a[href="/admin/dev-bridge/ledger"]').count(),0,'Development ledger belongs in Dev Mode, not CRM tools');
       for (const name of ['Leads Pipeline', 'Sales', 'Clients 360°', 'Calendar', 'Tasks']) {
         const link = primary.getByRole('link', { name, exact: true });
         assert.ok(await link.isVisible(), name + ' visible at ' + width);

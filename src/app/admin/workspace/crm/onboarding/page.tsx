@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/auth/session";
 import { getLang } from "@/lib/i18n-server";
 import { pick, formatDate } from "@/lib/i18n";
 import { PRODUCT_LABEL, PRODUCT_TYPES, STAGES, STAGE_LABEL, isStage, progress, readChecklist, type ProductType } from "@/lib/onboarding/model";
+import { onboardingReadError } from "@/lib/onboarding/read-error";
 import { startOnboarding } from "./actions";
 import s from "@/components/sales/sales.module.css";
 import w from "@/components/quotes/quotes.module.css";
@@ -12,6 +13,7 @@ import w from "@/components/quotes/quotes.module.css";
 export const dynamic = "force-dynamic";
 type Row = { id: string; client_id: string; sale_id: string | null; title: string; product_type: ProductType; stage: string; checklist: unknown; next_step: string; next_step_on: string | null;
   next_step_confirmed: boolean; updated_at: string; crm_clients: { legal_name: string; trade_name: string } | null };
+type EligibleSale = { id: string; sale_number: string; client_id: string; sold_on: string; crm_clients: { legal_name: string } | null };
 
 /** CRM → Onboarding y entregas. Owners only (requireOwner + RLS). Canonical clients; no second client base. */
 export default async function OnboardingList({ searchParams }: { searchParams: Promise<Query> }) {
@@ -24,18 +26,21 @@ export default async function OnboardingList({ searchParams }: { searchParams: P
   if (stageFilter) query = query.eq("stage", stageFilter);
   const [rows, eligible] = await Promise.all([
     query,
-    // Confirmed sales without an onboarding yet (one per sale; the database enforces it).
     supabase.from("crm_sales").select("id,sale_number,client_id,sold_on,crm_clients(legal_name)").eq("status", "confirmed").order("sold_on", { ascending: false }).limit(30),
   ]);
-  const ready = !rows.error;
   const list = (rows.data ?? []) as unknown as Row[];
-  const started = new Set(list.map(r => r.sale_id).filter(Boolean));
-  const candidates = ((eligible.data ?? []) as unknown as { id: string; sale_number: string; client_id: string; sold_on: string; crm_clients: { legal_name: string } | null }[]).filter(x => !started.has(x.id));
+  const sales = (eligible.data ?? []) as unknown as EligibleSale[];
+  const links = !rows.error && !eligible.error && sales.length > 0
+    ? await supabase.from("crm_client_onboardings").select("sale_id").in("sale_id", sales.map(sale => sale.id))
+    : null;
+  const candidatesError = eligible.error ?? links?.error;
+  const started = new Set(links?.data?.map(row => row.sale_id));
+  const candidates = candidatesError ? [] : sales.filter(sale => !started.has(sale.id));
   return <Suite active="crm"><div className={s.hud}>
     <OpsHeader lang={lang} active="clients" eyebrow={t("CRM / Onboarding y entregas", "CRM / Onboarding & delivery")} title={t("Onboarding y entregas", "Onboarding & delivery")}
       lead={t("Venta → Cliente → Contrato → Onboarding → Producción → Entrega → Documentación → Factura → Soporte, sobre los registros canónicos.", "Sale → Client → Agreement → Onboarding → Build → Delivery → Documentation → Invoice → Support, on the canonical records.")}
       actions={<Link className={s.button} href="/admin/workspace/crm/clients">{t("Clientes 360°", "Clients 360°")}</Link>} />
-    {!ready ? <p className={s.flash} data-tone="warn" role="status">{t("El onboarding requiere la migración 20261124140000 (pendiente de aplicar). Nada se ha inventado.", "Onboarding requires migration 20261124140000 (not applied yet). Nothing has been fabricated.")}</p> : <>
+    {rows.error ? <p className={s.flash} data-tone="warn" role="status">{pick(lang, ...onboardingReadError(rows.error.code))}</p> : <>
       <section className={s.panel} aria-labelledby="ob-list">
         <header><h2 id="ob-list">{t("Onboardings", "Onboardings")}</h2><small className={s.muted}>{rows.count ?? list.length}</small></header>
         <nav className={w.filters} aria-label={t("Filtrar por etapa", "Filter by stage")}>
@@ -53,6 +58,9 @@ export default async function OnboardingList({ searchParams }: { searchParams: P
             <td data-label={t("Próximo paso", "Next step")}>{r.next_step || "—"}{r.next_step_on ? ` · ${formatDate(lang, r.next_step_on)}${r.next_step_confirmed ? "" : ` (${t("estimada", "estimate")})`}` : ""}</td>
           </tr>; })}</tbody></table></div>}
       </section>
+      {candidatesError && <p className={s.flash} data-tone="warn" role="status">
+        {t("No se pudo comprobar qué ventas pueden iniciar un onboarding.", "Could not check which sales can start onboarding.")} {pick(lang, ...onboardingReadError(candidatesError.code))}
+      </p>}
       {candidates.length > 0 && <section className={s.panel} aria-labelledby="ob-eligible">
         <h2 id="ob-eligible">{t("Ventas confirmadas sin onboarding", "Confirmed sales without onboarding")}</h2>
         <ul className={s.list}>{candidates.map(x => <li key={x.id} data-eligible-sale={x.sale_number}><span><strong>{x.sale_number}</strong> · {x.crm_clients?.legal_name} · {formatDate(lang, x.sold_on)}</span>

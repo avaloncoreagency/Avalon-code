@@ -39,6 +39,10 @@ test('PREPARE remains compatible; ENFORCE removes only direct bypass, not valid 
       'PREPARE must not interrupt the existing form');
     assert.equal((await as('anon',wrapper,[payload(2),'invalid-token'])).rows[0].result,'unavailable');
     await assert.rejects(as('anon','select * from crm_private.intake_tokens'),/permission denied/);
+    // ENFORCE must abort before any revocation when no token has been registered.
+    await assert.rejects(db.exec(fs.readFileSync('docs/sql/public-intake-enforce-review.sql','utf8')), /intake_token_hash_missing/);
+    await db.exec('rollback');
+    assert.equal((await db.query("select has_function_privilege('anon','public.crm_public_inquiry(jsonb)','EXECUTE') as allowed")).rows[0].allowed,true);
     await db.query('insert into crm_private.intake_tokens(token_sha256,label) values($1,$2)',
       [digest(TOKEN),'synthetic-staged']);
     assert.equal((await as('anon',wrapper,[payload(2),TOKEN])).rows[0].result,'ok',
@@ -46,6 +50,11 @@ test('PREPARE remains compatible; ENFORCE removes only direct bypass, not valid 
     await assert.rejects(as('authenticated',wrapper,[payload(4),TOKEN]),/permission denied/,
       'an authenticated cookie cannot implicitly call the anon-only wrapper');
 
+    // Inject a synthetic inherited grant to prove ENFORCE refuses incomplete revocation.
+    await db.exec('create role intake_qa_inherited; grant intake_qa_inherited to anon; grant execute on function public.crm_public_inquiry(jsonb) to intake_qa_inherited;');
+    await assert.rejects(db.exec(fs.readFileSync('docs/sql/public-intake-enforce-review.sql','utf8')), /intake_legacy_effective_grant_remaining/);
+    await db.exec('rollback');
+    await db.exec('revoke intake_qa_inherited from anon; revoke execute on function public.crm_public_inquiry(jsonb) from intake_qa_inherited; drop role intake_qa_inherited;');
     await db.exec(fs.readFileSync('docs/sql/public-intake-enforce-review.sql','utf8'));
     await assert.rejects(as('anon',original,[payload(3)]),/permission denied/,
       'the former direct route is retired');

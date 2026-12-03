@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { BRIDGE_LIMITS, filePolicy, isText, magicMismatch, mimeOf, secretFindings, type Category } from "./policy";
 import { readZip, type ZipEntry, type ZipLimits } from "./zip";
+import { contentDigest, isExportManifestPath, verifyExportEntries } from "./export-manifest";
 
 export type ManifestFile = { path: string; size: number; sha256: string; mime: string };
 export type Framework = "static" | "nextjs" | "react" | "vite" | "vue" | "svelte" | "astro" | "node" | "unknown";
@@ -36,10 +37,10 @@ function stripCommonRoot(entries: ZipEntry[]): ZipEntry[] {
   return entries.map(e => ({ path: e.path.slice(root.length), bytes: e.bytes }));
 }
 
-export function inspectFiles(input: ZipEntry[]): InspectResult {
+export function inspectFiles(input: ZipEntry[], preservePaths = false): InspectResult {
   const skipped: string[] = [];
-  const kept = input.filter(e => { if (JUNK.test(e.path)) { skipped.push(e.path); return false; } return true; });
-  const entries = stripCommonRoot(kept);
+  const kept = preservePaths ? input : input.filter(e => { if (JUNK.test(e.path)) { skipped.push(e.path); return false; } return true; });
+  const entries = preservePaths ? kept : stripCommonRoot(kept);
   const problems: { path: string; reason: string }[] = [];
   if (entries.length === 0) return { ok: false, reason: "empty_archive", problems };
   const blobs = new Map<string, Uint8Array>();
@@ -47,6 +48,7 @@ export function inspectFiles(input: ZipEntry[]): InspectResult {
   let total = 0;
   const decoder = new TextDecoder("utf-8", { fatal: false });
   for (const e of entries) {
+    if (isExportManifestPath(e.path)) { problems.push({ path: e.path, reason: "reserved_export_manifest" }); continue; }
     const pol = filePolicy(e.path);
     if (!pol.ok) { problems.push({ path: e.path, reason: pol.reason }); continue; }
     if (e.bytes.length > BRIDGE_LIMITS.fileBytes) { problems.push({ path: e.path, reason: "file_too_large" }); continue; }
@@ -70,7 +72,11 @@ export function inspectFiles(input: ZipEntry[]): InspectResult {
   const pkgFile = byPath.get("package.json");
   if (pkgFile) {
     let pkg: Record<string, unknown> = {};
-    try { pkg = JSON.parse(decoder.decode(blobs.get(pkgFile.sha256)!)); } catch { warnings.push("package_json_invalid"); }
+    try {
+      const parsed: unknown = JSON.parse(decoder.decode(blobs.get(pkgFile.sha256)!));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw Error("invalid_package_json");
+      pkg = parsed as Record<string, unknown>;
+    } catch { warnings.push("package_json_invalid"); }
     const deps = { ...(pkg.dependencies as object ?? {}), ...(pkg.devDependencies as object ?? {}) } as Record<string, string>;
     const scripts = (pkg.scripts && typeof pkg.scripts === "object" ? pkg.scripts : {}) as Record<string, string>;
     const installScripts = ["preinstall", "install", "postinstall", "prepare", "prepublish"].filter(k => k in scripts);
@@ -85,10 +91,10 @@ export function inspectFiles(input: ZipEntry[]): InspectResult {
   if (!pkgFile && !entry) warnings.push("no_html_entry");
   if (entry && entry !== "index.html") warnings.push("entry_not_at_root:" + entry);
 
-  const contentDigest = createHash("sha256").update(files.map(f => f.path + "\0" + f.sha256).join("\n")).digest("hex");
+  const digest = contentDigest(files);
   const deployable: Inspection["deployable"] = framework === "static" && entry === "index.html" ? "static" : pkgFile ? "needs_build" : "no";
   const suggestedCategory: Category = pkgFile ? "apps" : "website";
-  return { ok: true, blobs, inspection: { files, totalBytes: total, framework, entry, contentDigest, suggestedCategory, deployable, warnings, skipped: skipped.slice(0, 50), packageInfo } };
+  return { ok: true, blobs, inspection: { files, totalBytes: total, framework, entry, contentDigest: digest, suggestedCategory, deployable, warnings, skipped: skipped.slice(0, 50), packageInfo } };
 }
 
 /** Archive (ZIP) or a single HTML file → validated inspection. */
@@ -102,6 +108,18 @@ export function inspectUpload(name: string, bytes: Uint8Array, limits?: ZipLimit
   if (!isZip) return { ok: false, reason: "unsupported_upload_type", problems: [] };
   const zip = readZip(bytes, limits);
   if (!zip.ok) return { ok: false, reason: zip.reason, problems: zip.detail ? [{ path: zip.detail, reason: zip.reason }] : [] };
+  if (zip.entries.some(file => isExportManifestPath(file.path))) {
+    try {
+      const restored = verifyExportEntries(zip.entries);
+      const result = inspectFiles(restored.entries, true);
+      if (result.ok && result.inspection.contentDigest !== restored.manifest.version.content_digest) {
+        return {ok:false,reason:"manifest_digest_mismatch",problems:[]};
+      }
+      return result;
+    } catch (error) {
+      return {ok:false,reason:error instanceof Error ? error.message : "invalid_manifest",problems:[]};
+    }
+  }
   return inspectFiles(zip.entries);
 }
 

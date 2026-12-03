@@ -84,3 +84,7 @@ Applies to Codex, ChatGPT and other repo-aware agents. Detailed playbook: `docs/
 All visible owner identities use the shared presentation resolver in `src/lib/identity/owners.ts`: Miguel Hobaica and Samuel Muñoz. Apply it to author/assignee/seller/beneficiary labels, historical views, new documents and exports, ES/EN and all viewports. Never derive a visible name by splitting an email or truncating a UUID. Emails can remain contact fields. Never use this display resolver for authorization, mutate existing UUIDs/memberships/credentials, rewrite original audit records, or modify consolidated historical documents. New modules, including staff integrations, must consume this resolver. Missing directory identity must be labelled unavailable, not guessed.
 
 This presentation policy applies to every user: use their existing profile full/display name, keep real account IDs internal and never derive a name from email or UUID. Founders use the official registry names even when a stale profile nickname differs. An unavailable name is explicitly pending/unavailable; do not attribute it to another person. Staff portals must resolve only their RLS-authorized directory, never expose an owner-only full directory to employees.
+
+## SOURCE-OWNERSHIP-001
+
+Before final technical delivery, record recoverable editable source against the canonical product and exact version, with build, test and private recovery evidence. Apply the source ownership and acquisition procedures in [Developer Mode](/docs/dev-mode/EVOLUTION.md).
