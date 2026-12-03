@@ -1,7 +1,7 @@
 # Avalon Sales Enablement — Agent Portal Training Package
 
-**Misión:** AVL-SALES-TEAM-001 · **Prioridad:** P1 · **Owner funcional:** SALES & MARKETING · **Versión:** 1.0-draft · **Fecha:** 2026-11-24  
-**Estado:** CONTENIDO DOCUMENTAL PREPARADO / EN REVISIÓN · **Agent Portal real:** NO MODIFICADO / INTEGRACIÓN PENDIENTE · **Ventas y campañas:** NO-GO.
+**Misión:** AVL-SALES-TEAM-001 · **Prioridad:** P1 · **Owner funcional:** SALES & MARKETING · **Versión:** 1.1-draft · **Fecha de revisión:** 2026-12-03  
+**Estado:** CONTENIDO DOCUMENTAL CONSOLIDADO / EN REVISIÓN · **Agent Portal:** fuente integrada en `main`, permisos y aceptación operativa NO VERIFICADOS por Sales · **Ventas y campañas:** NO-GO sin autorización específica.
 
 ## Propósito / Purpose
 **ES:** Paquete reutilizable para capacitar a futuros vendedores de Avalon Core Agency: qué servicios se estudian, qué se puede afirmar con evidencia, cómo se califica un negocio, cómo se documenta una oportunidad y cómo se traslada a Client Operations sin inventar ventas.  
@@ -22,6 +22,11 @@
 | 07 | ES/EN | [Operación diaria](DAILY_OPERATIONS_ES_EN.md) | CRM, métricas, reportes, escalamiento, handoff |
 | 08 | ES/EN | [Presentación comercial](PRESENTATION_ES_EN.md) | Guion de diez diapositivas, no archivo PPTX |
 | 09 | ES/EN | [Welcome Package + inventario](WELCOME_PACKAGE_INVENTORY.md) | Correo de bienvenida, onboarding y datos para Claude |
+| 10 | ES/EN | [Manual del Agent Portal](AGENT_PORTAL_GUIDE_ES_EN.md) | Navegación y operaciones de vendedor; contrastar grants reales |
+| 11 | ES/EN | [Kit sectorial local](SECTOR_KIT_LOCAL_ES_EN.md) | Discovery por sectores, usar solo necesidades y productos autorizados |
+| 12 | ES/EN | [Recorrido comercial](COMMERCIAL_JOURNEY_ES_EN.md) | Leads propios/asignados, CRM, Clients 360, Sales Center, calendario y cierre |
+| 13 | ES/EN | [Primeros diez clientes](FIRST_TEN_CLIENTS_ES_EN.md) | Piloto, referidos voluntarios, capacidad y crecimiento por gates |
+| 14 | ES/EN | [Retención y continuidad](RETENTION_ES_EN.md) | Postventa, riesgos, renovación, seguimiento y handoff a Ops |
 | Datos | es-ES/en-US | [manifest.json](manifest.json) | Inventario legible por máquina, **sin nuevo sistema de distribución** |
 
 ## Fuentes de verdad / Authoritative references
@@ -29,7 +34,8 @@
 2. **Ofertas y autorización:** [STABLE V1](../stable-v1/FINAL_INTEGRATION.md), [Playbook Sales V2](../sales-marketing/AVALON_SALES_001.md), [SOP existente](../sales-marketing/EXECUTION_CHECKLIST_001.md).
 3. **CRM y métricas:** [Commercial Foundation Playbook](../commercial-foundation/SALES_PLAYBOOK.md), [KPI Dictionary](../commercial-foundation/KPI_DICTIONARY.md), [Campaign Policy](../commercial-foundation/CAMPAIGN_POLICY.md).
 4. **Decisión de WP-01:** Business Strategy BS-005/006 en el espacio Avalon; alcance candidato **NO SELLABLE**. El documento no prueba que ahora esté aprobado.
-5. **Agent Portal:** PR [#349](https://github.com/avaloncoreagency/Avalon-code/pull/349) DRAFT observado; funciones, permisos, rutas y release siguen sujetos a validación por sus custodios.
+5. **Agent Portal:** PR [#349](https://github.com/avaloncoreagency/Avalon-code/pull/349) y [#371](https://github.com/avaloncoreagency/Avalon-code/pull/371) figuran fusionados; el corte de fuente es `main@e83b6778771a11658c45447e191d151ec9389891` al 03-dic. PR [#364](https://github.com/avaloncoreagency/Avalon-code/pull/364) permanece abierto. Confirmar despliegue, grants individuales, TOTP/MFA y comportamiento real con Samuel y QA; no inferirlos del merge.
+6. **Integración operativa:** [Sales Center](../sales-pro/SALES_CENTER.md), [Commercial Core 360](../crm/COMMERCIAL_CORE_360.md), [Launch readiness](../operations/LAUNCH_READINESS_ES_EN.md) y [Client Operations](../client-operations/OPERATING_MANUAL_V1.md). Los cortes históricos no acreditan estado live. Ante contradicción, prevalece el catálogo/aprobación vigente y el permiso real de servidor.
 
 Si un código nuevo o decisión aprobada contradice este kit, **no intentar forzar la venta**: detenerse, verificar la fuente/versionado y escalar a PROJECT MANAGER. Un documento o PR abierto no equivale a un GO comercial.
 
@@ -49,9 +55,27 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 | C4 Formación | Siete días, casos sintéticos, rúbrica objetiva | PREPARADO / REVISIÓN | Aprobar evaluación e impartir formación real |
 | C5 Operación | SOP, taxonomía de eventos, KPIs y handoff Ops | PREPARADO / REVISIÓN | Finance valida, accesos CRM/Staff y QA |
 | C6 Welcome Package | Carta ES/EN, onboarding, inventario diez docs y JSON | PREPARADO / REVISIÓN | Legal/owners y distribución Staff aprobada |
-| C7 Handoff | [PR #352](https://github.com/avaloncoreagency/Avalon-code/pull/352) en DRAFT, verificación de 11 archivos, 43 enlaces y manifiesto; checkpoint #304 | **EN REVISIÓN / NO FUSIONADO** | PM admite, revisa CI/QA exacto y decide integración |
+| C7 Handoff | [PR #352](https://github.com/avaloncoreagency/Avalon-code/pull/352): revisión histórica de 11 archivos, 43 enlaces y manifiesto | **Archivos presentes en main; PR aún abierto, no repetir merge** | Revisar sucesión y aprobación documental |
+| STABLE 1.1 | Guías Portal/sector ya existentes, tres anexos nuevos e índice/inventario conciliados | **PREPARADO EN RAMA AISLADA / REVISIÓN** | Validar cambios, integrar según PM y aceptar gates operativos |
 
 **No confundir:** PREPARADO = archivo de contenido leído/confirmado; APROBADO = revisión documentada; INTEGRADO = merge autorizado con SHA y QA; PUBLICADO = deployment comprobado; ENTRENADO = persona evaluada. No se presume ningún paso posterior.
+
+## Matriz de cierre de los 14 entregables — STABLE 1.1
+| # | Entrega | Fuente vigente / Uso |
+|---|---|---|
+| 1 | Manual de ventas ES/EN | PLAYBOOK_ES/EN |
+| 2–3 | Llamadas y mensajes de prospección | SCRIPTS_ES_EN (sin envío) |
+| 4 | Presentación comercial | PRESENTATION_ES_EN, guion de diez diapositivas; no PPTX en el repositorio |
+| 5–6 | Discovery y objeciones | FIELD_KIT, SCRIPTS y ambos kits sectoriales |
+| 7 | Seguimiento de leads | DAILY_OPERATIONS y COMMERCIAL_JOURNEY |
+| 8–9 | Captación local y referidos | FIRST_TEN_CLIENTS y SALES-012 (consentidos; no activados) |
+| 10 | Capacitación vendedores independientes | TRAINING_7_DAYS y Welcome; clasificación contractual y compensación requieren Legal/owners |
+| 11 | Leads propios/asignados | COMMERCIAL_JOURNEY y AGENT_PORTAL_GUIDE, sujetos a grants reales |
+| 12 | Cotización, negociación, cierre | COMMERCIAL_JOURNEY, FIELD_KIT, Sales Center y Contract Studio |
+| 13 | Retención | RETENTION; Ops conserva entrega y soporte |
+| 14 | Primeros diez clientes | FIRST_TEN_CLIENTS; meta acumulada propuesta, no resultado |
+
+**Regla de uso:** 14 entregables preparados documentalmente no significan 14 aprobaciones. El primer cliente requiere F0 del plan, política de venta aprobada y prueba humana de permisos. Para capacitación, usar el checklist y rúbrica existentes (umbral 85/100 propuesto; cero faltas críticas); no certificar automáticamente. Los textos antiguos sobre un PR pendiente o funciones de un candidato son históricos y quedan sujetos a la referencia de corte anterior. El vendedor no tiene por defecto permisos por su cargo, ni acceso global a CRM/Clients 360.
 
 ## Aceptación del departamento / Department acceptance
 - [x] Manual ES/EN con recorrido completo desde prospecto hasta Client Operations.
@@ -68,9 +92,9 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 ## Handoff al PROJECT MANAGER
 **ID:** AVL-SALES-TEAM-001 / SM-V3-01 · **Departamento:** Sales & Marketing · **Prioridad:** P1.  
 **Problema:** futuros vendedores carecían de un paquete coherente, bilingüe, con límites de producto, guiones, entrenamiento, operación y manifiesto de bienvenida.  
-**Entregado:** todos los documentos anteriores y manifest.json en rama separada, sin runtime, en [PR #352](https://github.com/avaloncoreagency/Avalon-code/pull/352) DRAFT.  
+**Entregado:** paquete anterior presente en `main` (verificado 03-dic); PR #352 permanece abierto y no debe fusionarse por duplicado. Suplemento STABLE 1.1: recorrido comercial, primeros diez clientes, retención e índice/inventario actualizado en rama Sales aislada. No se modifica runtime.  
 **Dependencias:** Legal/Compliance (canales/contratos), Finance/KPIs (métricas, comisiones), Business/Product/QA (SKU y demos), Client Operations (entrega), Samuel/Claude/Codex/PM (integración Staff/Agent Portal, con ownership y QA).  
-**Criterio:** revisión editorial de diez documentos, ningún contacto/producto no autorizado ofrecido, enlaces válidos, PR documentado con SHA exacto, aprobación de owners por versión.  
+**Criterio:** revisión editorial de quince documentos inventariados, enlaces válidos, permisos reales verificados y aprobaciones por versión; ningún contacto/producto no autorizado. El guion de presentación es un material de capacitación, no un deck comercial aprobado.  
 **Siguiente acción:** PM revisa paquete y asigna únicamente la incorporación del **inventario** en la distribución existente cuando Agent Portal y permisos estén aceptados; sin construir otro sistema ni fusionar de oficio.
 
 **No realizar campañas ni activar Radar, Guardian, OpenRouter, bots comerciales o proveedores pagados.**
