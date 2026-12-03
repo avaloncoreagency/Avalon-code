@@ -49,6 +49,30 @@ test('shareable showroom: allowlists, language, clipboard, request, keyboard and
  assert.match(await page.getByLabel('Demo link',{exact:true}).inputValue(),/industry=dental&demo=crm#demos$/);
  await page.screenshot({path:'/tmp/avalon-demo-evidence/showroom-'+width+'.png',fullPage:false});
  const request=page.locator('#panel-crm a').filter({hasText:'I want this'});const services=new URL(await request.getAttribute('href'),origin).searchParams.get('services').split(',');await request.click();await page.locator('#cotizacion').waitFor();for(const service of services) assert.ok(await page.locator('input[name=services][value=\"'+service+'\"]').isChecked());
+ // A quote reached through a real showroom CTA must keep its selected services on language change.
+ await page.locator('a[hreflang=es]').click();
+ await page.waitForURL(url=>url.searchParams.get('lang')!=='en' && url.hash==='#cotizacion');
+ assert.equal(await page.locator('[data-landing]').getAttribute('lang'),'es');
+ assert.deepEqual(new URL(page.url()).searchParams.get('services').split(',').sort(),[...services].sort());
+ for(const service of services) assert.ok(await page.locator('input[name=services][value="'+service+'"]').isChecked(),'language change retains '+service);
+ if(width===390){
+  // Preserve explicit destination over a demo default, allowlist repeated service values, discard unrelated params.
+  await page.goto(origin+'/?lang=es&services=crm,invalid,website&services=crm&demo=crm&industry=dental&ref=discard-me#cotizacion');
+  await page.locator('a[hreflang=en]').click();
+  await page.waitForURL(url=>url.searchParams.get('lang')==='en' && url.hash==='#cotizacion');
+  const translated=new URL(page.url());
+  assert.equal(translated.searchParams.get('services'),'website,crm');
+  assert.equal(translated.searchParams.get('industry'),'dental');
+  assert.equal(translated.searchParams.get('demo'),'crm');
+  assert.equal(translated.searchParams.has('ref'),false);
+  assert.ok(await page.locator('input[name=services][value="website"]').isChecked());
+  assert.ok(await page.locator('input[name=services][value="crm"]').isChecked());
+  await page.locator('#cotizacion').screenshot({path:'/tmp/avalon-demo-evidence/quote-language-390.png',animations:'disabled'});
+  await page.goto(origin+'/?lang=en#preguntas');
+  await page.locator('a[hreflang=es]').click();
+  await page.waitForURL(url=>url.searchParams.get('lang')!=='en' && url.hash==='#preguntas');
+  assert.equal(await page.locator('[data-landing]').getAttribute('lang'),'es');
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[],'showroom needs no external/database requests');await ctx.close();
  }
 });
