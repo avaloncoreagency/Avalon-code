@@ -3,8 +3,10 @@ import Link from "next/link";
 import { PresenceAvatar, presenceName } from "@/components/office/presence-avatar";
 import type { StaffPresence } from "@/lib/office/presence";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "@/lib/i18n";
+import { lockPageScroll } from "@/lib/ui/page-scroll-lock";
+import { useDialogFocus } from "@/components/crm/use-dialog-focus";
 import { LanguageSwitch } from "./language-switch";
 import { SUITE_POLL_INTERVAL_MS, shouldRefreshNow } from "./poll-policy";
 import { Icon } from "./icons";
@@ -18,7 +20,12 @@ function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      close();
+      ref.current?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+    };
     const onClick = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onClick);
@@ -27,8 +34,8 @@ function useDismiss(open: boolean, close: () => void) {
   return ref;
 }
 
-export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, notifications, initialStaffNotices, initialUnread, initialPresence, schemaReady, nav, logout, children }: {
-  lang: Lang; collapsed: boolean; section: string; user: User; notifications: ChromeNotification[]; initialStaffNotices: StaffNotice[]; initialUnread: number; initialPresence: StaffPresence; schemaReady: boolean;
+export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, notifications, initialStaffNotices, initialUnread, initialNoticeError, initialPresence, moduleStatus, nav, logout, children }: {
+  lang: Lang; collapsed: boolean; section: string; user: User; notifications: ChromeNotification[]; initialStaffNotices: StaffNotice[]; initialUnread: number; initialNoticeError: boolean; initialPresence: StaffPresence; moduleStatus: "ready" | "schema_pending" | "unavailable";
   nav: ReactNode; logout: ReactNode; children: ReactNode;
 }) {
   const es = lang === "es";
@@ -37,11 +44,15 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
   const [menu, setMenu] = useState<"profile" | "alerts" | null>(null);
   const [staffNotices, setStaffNotices] = useState<StaffNotice[]>(initialStaffNotices);
   const [unread, setUnread] = useState(initialUnread);
-  const [noticeError, setNoticeError] = useState(false);
+  const [noticeError, setNoticeError] = useState(initialNoticeError);
+  const [pendingNotices, setPendingNotices] = useState<Set<string>>(() => new Set());
+  const noticeWrites = useRef(new Set<string>());
+  const readNotices = useRef(new Set<string>());
   const [myPresence, setMyPresence] = useState<StaffPresence>(initialPresence);
   const pathname = usePathname();
   const menuId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
+  const drawerOpener = useRef<HTMLButtonElement | null>(null);
   const alertsId = useId();
   const inboxLastAttemptAt = useRef(0);
   const presenceLastAttemptAt = useRef(0);
@@ -49,28 +60,38 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
   // Drawer navigation remains the complete, accessible route list.
   const pipelineActive = pathname.startsWith("/admin/workspace/crm/leads") || pathname.startsWith("/admin/workspace/crm/lead/") || pathname === "/admin/workspace/crm" || pathname.startsWith("/admin/workspace/crm/desk") || pathname.startsWith("/admin/workspace/crm/hunter");
   const clientsActive = pathname.startsWith("/admin/workspace/crm/clients");
-  const salesActive = pathname.startsWith("/admin/workspace/crm/sales");
+  const salesActive = ["sales", "quotes", "subscriptions"].some(segment => pathname.startsWith(`/admin/workspace/crm/${segment}`));
   const dashboardActive = pathname.startsWith("/admin/dashboard");
-  const closeMenu = () => setMenu(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const profileRef = useDismiss(menu === "profile", closeMenu);
   const alertsRef = useDismiss(menu === "alerts", closeMenu);
+  const drawerRef = useDialogFocus(drawer);
 
   useEffect(() => { setDrawer(false); setMenu(null); }, [pathname]);
   useEffect(() => {
     if (!drawer) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); setDrawer(false); }
+    };
+    const desktop = window.matchMedia("(min-width: 901px)");
+    const onResize = () => { if (desktop.matches) setDrawer(false); };
+    onResize();
+    desktop.addEventListener("change", onResize);
     document.addEventListener("keydown", onKey);
-    // iOS Safari: lock background scrolling and move focus into the open drawer.
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.querySelector<HTMLElement>("#os-sidebar button[data-drawer-close]")?.focus();
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = previousOverflow; };
+    const unlock = lockPageScroll();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onResize);
+      unlock();
+      if (drawerOpener.current?.isConnected && drawerOpener.current.getClientRects().length) drawerOpener.current.focus({ preventScroll: true });
+    };
   }, [drawer]);
 
   // Fetch only the signed-in member's persisted inbox; refresh on focus and navigation.
   useEffect(() => {
     let alive = true;
     let inFlight = false;
+    const controller = new AbortController();
     const refresh = async (throttle = false) => {
       if (inFlight) return;
       const now = Date.now();
@@ -78,10 +99,16 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
       inboxLastAttemptAt.current = now;
       inFlight = true;
       try {
-        const response = await fetch("/admin/api/notifications", { cache: "no-store" });
+        const response = await fetch("/admin/api/notifications", { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw Error("inbox");
         const data = await response.json() as { notices: StaffNotice[]; unread: number };
-        if (alive) { setStaffNotices(data.notices ?? []); setUnread(data.unread ?? 0); setNoticeError(false); }
+        if (alive) {
+          const notices = data.notices ?? [];
+          const stale = notices.filter(notice => readNotices.current.has(notice.id)).length;
+          setStaffNotices(notices.filter(notice => !readNotices.current.has(notice.id)));
+          setUnread(Math.max(0, (data.unread ?? 0) - stale));
+          setNoticeError(false);
+        }
       } catch { if (alive) setNoticeError(true); }
       finally { inFlight = false; }
     };
@@ -89,13 +116,14 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
     const interval = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(true); }, SUITE_POLL_INTERVAL_MS);
     const onFocus = () => { if (document.visibilityState === "visible") void refresh(true); };
     window.addEventListener("focus", onFocus);
-    return () => { alive = false; window.clearInterval(interval); window.removeEventListener("focus", onFocus); };
+    return () => { alive = false; controller.abort(); window.clearInterval(interval); window.removeEventListener("focus", onFocus); };
   }, [pathname]);
 
-  // Synchronized with Office every 30s. Shows schedule-based availability, not a login signal.
+  // Synchronized with Office at the shared cadence. Availability is based on the schedule.
   useEffect(() => {
     let active = true;
     let inFlight = false;
+    const controller = new AbortController();
     const update = async (throttle = false) => {
       if (inFlight) return;
       const now = Date.now();
@@ -103,7 +131,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
       presenceLastAttemptAt.current = now;
       inFlight = true;
       try {
-        const response = await fetch("/admin/api/staff-presence", { cache: "no-store" });
+        const response = await fetch("/admin/api/staff-presence", { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
         const info = await response.json() as { presence?: StaffPresence };
         if (active && info.presence) setMyPresence(info.presence);
@@ -116,27 +144,33 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
     }, SUITE_POLL_INTERVAL_MS);
     const onFocus = () => { if (document.visibilityState === "visible") void update(true); };
     window.addEventListener("focus", onFocus);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
+    return () => { active = false; controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
   }, [pathname]);
 
   const markNotice = async (id: string) => {
+    if (noticeWrites.current.has(id) || readNotices.current.has(id)) return;
+    noticeWrites.current.add(id);
+    setPendingNotices(new Set(noticeWrites.current));
     try {
       const response = await fetch("/admin/api/notifications", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }), keepalive: true
       });
       if (!response.ok) throw Error("mark");
+      readNotices.current.add(id);
       setStaffNotices(items => items.filter(item => item.id !== id));
       setUnread(x => Math.max(0, x - 1));
     } catch { setNoticeError(true); }
+    finally { noticeWrites.current.delete(id); setPendingNotices(new Set(noticeWrites.current)); }
   };
 
   // "/" focuses global search unless the user is typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== "/" || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (!searchRef.current?.getClientRects().length || document.querySelector('[aria-modal="true"], dialog[open]')) return;
       e.preventDefault();
       searchRef.current?.focus();
     };
@@ -154,7 +188,11 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
   return (
     <div className={s.shell} data-collapsed={collapsed ? "true" : "false"} data-drawer={drawer ? "open" : "closed"}>
       <a className="skip-link" href="#main">{es ? "Saltar al contenido" : "Skip to content"}</a>
-      <aside className={s.sidebar} id="os-sidebar" aria-label="Avalon OS">
+      <aside className={s.sidebar} id="os-sidebar" aria-label="Avalon OS" ref={drawerRef}
+        role={drawer ? "dialog" : undefined} aria-modal={drawer ? true : undefined} tabIndex={-1}
+        onClick={event => {
+          if (drawer && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.target instanceof Element && event.target.closest("a[href]")) setDrawer(false);
+        }}>
         <div className={s.brandRow}>
           <Link href="/admin/dashboard" className={s.brand} aria-label="Avalon OS — Dashboard">
             <svg viewBox="0 0 140 130" className={s.logo} aria-hidden="true">
@@ -167,7 +205,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
             aria-label={collapsed ? (es ? "Expandir menú" : "Expand menu") : (es ? "Contraer menú" : "Collapse menu")}>
             <Icon name="dots" />
           </button>
-          <button type="button" className={s.drawerClose} data-drawer-close onClick={() => setDrawer(false)} aria-label={es ? "Cerrar menú" : "Close menu"}>
+          <button type="button" className={s.drawerClose} data-drawer-close data-initial-focus onClick={() => setDrawer(false)} aria-label={es ? "Cerrar menú" : "Close menu"}>
             <Icon name="close" />
           </button>
         </div>
@@ -176,9 +214,9 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
       </aside>
       <div className={s.scrim} onClick={() => setDrawer(false)} aria-hidden="true" />
 
-      <div className={s.main}>
+      <div className={s.main} inert={drawer}>
         <header className={s.topbar}>
-          <button type="button" className={s.menuButton} onClick={() => setDrawer(true)} aria-controls="os-sidebar" aria-expanded={drawer} aria-label={es ? "Abrir menú" : "Open menu"}>
+          <button type="button" className={s.menuButton} onClick={event => { drawerOpener.current = event.currentTarget; setMenu(null); setDrawer(true); }} aria-controls="os-sidebar" aria-expanded={drawer} aria-label={es ? "Abrir menú" : "Open menu"}>
             <Icon name="menu" />
           </button>
           <div className={s.titleBlock}>
@@ -191,9 +229,9 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
               placeholder={es ? "Buscar…  ( / )" : "Search…  ( / )"} />
           </form>
           <div className={s.topActions}>
-            <span className={s.status} data-ok={schemaReady ? "true" : "false"} title={schemaReady ? (es ? "Base de datos de módulos activa" : "Module database active") : (es ? "Migración de módulos pendiente" : "Module migration pending")}>
+            <span className={s.status} data-ok={moduleStatus === "ready" ? "true" : "false"} title={moduleStatus === "ready" ? (es ? "Datos de módulos disponibles" : "Module data available") : moduleStatus === "schema_pending" ? (es ? "La configuración de módulos está pendiente" : "Module setup is pending") : (es ? "No se pudo comprobar la conexión. Intenta de nuevo." : "Could not check the connection. Try again.")}>
               <span className={s.dot} aria-hidden="true" />
-              <span className={s.statusLabel}>{schemaReady ? (es ? "Sistemas activos" : "Systems online") : (es ? "Migración pendiente" : "Migration pending")}</span>
+              <span className={s.statusLabel}>{moduleStatus === "ready" ? (es ? "Datos conectados" : "Data connected") : moduleStatus === "schema_pending" ? (es ? "Configuración pendiente" : "Setup pending") : (es ? "Conexión sin verificar" : "Connection unverified")}</span>
             </span>
             <LanguageSwitch lang={lang} className={s.lang} />
             <div className={s.popoverWrap} ref={alertsRef}>
@@ -212,7 +250,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
                     </div>
                     <span className={s.alertCount} aria-label={es ? `${unread} sin leer` : `${unread} unread`}>{unread}</span>
                   </div>
-                  {staffNotices.length === 0 && notifications.length === 0 ? (
+                  {staffNotices.length === 0 && notifications.length === 0 && !noticeError ? (
                     <div className={s.alertEmptyState}>
                       <span className={s.alertEmptyMark} aria-hidden="true">✓</span>
                       <strong>{es ? "Todo al día" : "All caught up"}</strong>
@@ -227,7 +265,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
                         </div>
                         <Link className={s.alertTitle} href={n.link || "/admin/workspace/crm/notifications"} onClick={() => { void markNotice(n.id); }}>{n.title}</Link>
                         {n.body && <p className={s.alertDescription}>{n.body}</p>}
-                        <button className={s.alertRead} type="button" onClick={() => { void markNotice(n.id); }} aria-label={es ? "Marcar leído" : "Mark read"}>{es ? "Marcar como leído" : "Mark as read"} <span aria-hidden="true">✓</span></button>
+                        <button className={s.alertRead} type="button" disabled={pendingNotices.has(n.id)} onClick={() => { void markNotice(n.id); }} aria-label={es ? `Marcar leído: ${n.title}` : `Mark read: ${n.title}`}>{pendingNotices.has(n.id) ? (es ? "Guardando…" : "Saving…") : (es ? "Marcar como leído" : "Mark as read")} <span aria-hidden="true">✓</span></button>
                       </li>)}
                       {notifications.map(n => <li key={n.text} className={s.alertItem} data-tone={n.tone}>
                         <span className={s.alertCategory}>{es ? "Sistema" : "System"}</span>
@@ -235,7 +273,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
                       </li>)}
                     </ul>
                   )}
-                  {noticeError && <p role="alert" className={s.alertError}>{es ? "No se pudo sincronizar el buzón." : "Could not sync inbox."}</p>}
+                  {noticeError && <p role="alert" className={s.alertError}>{es ? "No se pudo actualizar el buzón. Los avisos mostrados pueden estar desactualizados; vuelve a abrir el centro de notificaciones para comprobarlos." : "Could not update the inbox. The notices shown may be out of date; open the notification center to check them."}</p>}
                   <Link href="/admin/workspace/crm/notifications" className={s.alertFooter}>{es ? "Abrir centro de notificaciones" : "Open notification center"} <span aria-hidden="true">↗</span></Link>
                 </div>
               )}
@@ -276,7 +314,7 @@ export function SuiteChrome({ lang, collapsed: initialCollapsed, section, user, 
           <Link href="/admin/workspace/crm/sales" aria-current={salesActive ? "page" : undefined}>
             <Icon name="store" size={21} /><span>{es ? "Ventas" : "Sales"}</span>
           </Link>
-          <button type="button" onClick={() => setDrawer(true)} aria-controls="os-sidebar" aria-expanded={drawer}
+          <button type="button" onClick={event => { drawerOpener.current = event.currentTarget; setMenu(null); setDrawer(true); }} aria-controls="os-sidebar" aria-expanded={drawer}
             aria-label={es ? "Abrir todos los módulos" : "Open all modules"}>
             <Icon name="menu" size={21} /><span>{es ? "Menú" : "Menu"}</span>
           </button>

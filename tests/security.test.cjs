@@ -244,7 +244,7 @@ test('every migration table has RLS enabled and anon revoked (default privileges
   }
   for (const t of tables) {
     assert.ok(looped.rls.has(t) || new RegExp(`alter table public\\.${t} enable row level security`, 'i').test(sql), `RLS missing on ${t}`);
-    assert.ok(looped.anon.has(t) || new RegExp(`revoke [^;]*public\\.${t}[^;]*from anon|revoke all on public\\.${t} from anon`, 'i').test(sql), `anon not revoked on ${t}`);
+    assert.ok(looped.anon.has(t) || new RegExp(`revoke [^;]*public\\.${t}[^;]*from (?:public\\s*,\\s*)?anon|revoke all on public\\.${t} from anon`, 'i').test(sql), `anon not revoked on ${t}`);
   }
   // Single reviewed exception: the public quote form RPC (validated, honeypot, SQL-level throttling,
   // creates only pending prospects). Any other anon grant fails this test.
@@ -279,6 +279,7 @@ test('every migration table has RLS enabled and anon revoked (default privileges
     // issued by that agent's owner; writes only that agent's own sessions/events (state machine + idempotency + 600/h).
     // No table grants to anon; locked by tests/dev-bridge-ledger.database.cjs.
     'grant execute on function public.dev_bridge_agent_event(text, jsonb) to anon, authenticated;',
+    'grant execute on function public.os_bridge_api_source_reference(text, uuid, uuid) to anon, authenticated;',
   ], 'no grants to anon except the reviewed public inquiry, AI control, Project Bridge inbox and funnel intake RPCs');
   // The control RPC may expose ONLY these four switches; any other key needs a new review.
   const ctl = fs.readFileSync('supabase/migrations/20261106090000_ai_engine.sql', 'utf8');

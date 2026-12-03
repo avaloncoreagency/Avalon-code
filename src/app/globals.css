@@ -89,15 +89,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .skip-link:focus { top: 12px; }
 
-/* Motion layer: page content enters softly on every navigation (only newly mounted sections animate),
-   controls respond to press, cards lift on hover. transform/opacity only. */
+/* Keep route changes quick and avoid transforming ancestors of fixed dialogs.
+   Detailed card motion uses avalon-enter independently. */
 @keyframes avalon-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes avalon-fade { from { opacity: 0; } to { opacity: 1; } }
-#main > * { animation: avalon-enter 0.5s var(--ease) both; }
-#main > *:nth-child(2) { animation-delay: 0.04s; }
-#main > *:nth-child(3) { animation-delay: 0.08s; }
-#main > *:nth-child(4) { animation-delay: 0.12s; }
-#main > *:nth-child(n + 5) { animation-delay: 0.16s; }
+#main > * { animation: avalon-fade 0.18s ease-out; }
+#main :where([id]) { scroll-margin-top: calc(var(--topbar) + 16px); }
 :where(button, [role="button"], a[class]) { transition: transform var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), color var(--dur) var(--ease); }
 :where(button:not(:disabled), a[class]):active { transform: scale(0.98); }
 :where(dialog, [role="dialog"]) { animation: avalon-fade 0.25s var(--ease); }

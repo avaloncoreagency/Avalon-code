@@ -55,12 +55,13 @@ export function readZip(input: Uint8Array, limits: ZipLimits = BRIDGE_LIMITS): Z
   if (count > limits.entries) return fail("too_many_entries", String(count));
   if (cdOffset + cdSize > eocd) return fail("corrupt_central_directory");
 
-  type Meta = { path: string; method: number; csize: number; usize: number; crc: number; local: number; dir: boolean };
+  type Meta = { path: string; nameBytes: Uint8Array; flags: number; method: number; csize: number; usize: number; crc: number; local: number };
   const metas: Meta[] = [];
   const seen = new Set<string>();
+  const cdEnd = cdOffset + cdSize;
   let total = 0, directories = 0, p = cdOffset;
   for (let n = 0; n < count; n++) {
-    if (p + 46 > eocd || u32(p) !== CEN) return fail("corrupt_central_directory");
+    if (p + 46 > cdEnd || u32(p) !== CEN) return fail("corrupt_central_directory");
     const madeBy = u16(p + 4) >> 8;
     const flags = u16(p + 8), method = u16(p + 10);
     const crc = u32(p + 16), csize = u32(p + 20), usize = u32(p + 24);
@@ -68,7 +69,7 @@ export function readZip(input: Uint8Array, limits: ZipLimits = BRIDGE_LIMITS): Z
     const disk = u16(p + 34), extAttr = u32(p + 38), local = u32(p + 42);
     const nameBytes = input.subarray(p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
-    if (p > eocd) return fail("corrupt_central_directory");
+    if (p > cdEnd) return fail("corrupt_central_directory");
     if (disk !== 0) return fail("multi_disk_zip");
     if (flags & 0x1 || flags & 0x40) return fail("encrypted_entry");
     if (csize === 0xffffffff || usize === 0xffffffff || local === 0xffffffff) return fail("zip64_not_supported");
@@ -93,7 +94,7 @@ export function readZip(input: Uint8Array, limits: ZipLimits = BRIDGE_LIMITS): Z
     if (usize > 0 && csize === 0) return fail("compression_ratio_too_high", safe.path);
     total += usize;
     if (total > limits.totalUncompressedBytes) return fail("archive_uncompressed_too_large");
-    metas.push({ path: safe.path, method, csize, usize, crc, local, dir: false });
+    metas.push({ path: safe.path, nameBytes, flags, method, csize, usize, crc, local });
   }
   if (metas.length === 0) return fail("empty_archive");
   // A file and a directory with the same name (e.g. "a" and "a/b") would collide on extraction.
@@ -107,9 +108,18 @@ export function readZip(input: Uint8Array, limits: ZipLimits = BRIDGE_LIMITS): Z
   for (const m of metas) {
     const l = m.local;
     if (l + 30 > cdOffset || u32(l) !== LOC) return fail("corrupt_local_header", m.path);
-    if (u16(l + 6) & 0x1) return fail("encrypted_entry", m.path);
-    if (u16(l + 8) !== m.method) return fail("local_header_mismatch", m.path);
-    const start = l + 30 + u16(l + 26) + u16(l + 28);
+    const localFlags = u16(l + 6);
+    if (localFlags & 0x1 || localFlags & 0x40) return fail("encrypted_entry", m.path);
+    if (localFlags !== m.flags || u16(l + 8) !== m.method) return fail("local_header_mismatch", m.path);
+    const nameStart = l + 30;
+    const nameEnd = nameStart + u16(l + 26);
+    const start = nameEnd + u16(l + 28);
+    if (start > cdOffset || nameEnd - nameStart !== m.nameBytes.length ||
+        !m.nameBytes.every((byte, i) => byte === input[nameStart + i])) return fail("local_header_mismatch", m.path);
+    // Streaming ZIP writers may use bit 3 and a data descriptor instead of local sizes/CRC.
+    // Without bit 3, these fields must match the central directory exactly.
+    if (!(m.flags & 0x8) && (u32(l + 14) !== m.crc || u32(l + 18) !== m.csize ||
+        u32(l + 22) !== m.usize)) return fail("local_header_mismatch", m.path);
     const end = start + m.csize;
     if (end > cdOffset) return fail("corrupt_entry", m.path);
     const data = input.subarray(start, end);

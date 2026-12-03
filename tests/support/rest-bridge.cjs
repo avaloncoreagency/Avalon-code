@@ -200,11 +200,15 @@ async function startBridge(db, { users, log = () => {} }) {
     queue = queue.then(async () => {
       const url = new URL(req.url, 'http://bridge');
       const send = (code, body, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...headers }); res.end(body === undefined ? '' : JSON.stringify(body, (_k, v) => v instanceof Uint8Array ? '\\x' + Buffer.from(v).toString('hex') : v)); };
-      const user = users.get((req.headers.authorization || '').replace('Bearer ', ''));
+      const bearer = (req.headers.authorization || '').replace('Bearer ', '');
+      const user = users.get(bearer);
       if (url.pathname === '/auth/v1/user') return user ? send(200, user) : send(401, { message: 'invalid synthetic token' });
       if (!url.pathname.startsWith('/rest/v1/')) return send(404, { message: 'not found' });
       // No bearer token = the PostgREST anon role (RLS and grants decide, exactly as in Supabase).
-      const asRole = user ? `set request.jwt.claim.sub='${user.id}'; set role authenticated;` : `set request.jwt.claim.sub=''; set role anon;`;
+      // Like PostgREST, expose the token's claims (sub + aal) so MFA-aware policies see the session's assurance level.
+      let aal = null; try { aal = JSON.parse(Buffer.from(bearer.split('.')[1] || '', 'base64url').toString()).aal ?? null; } catch { aal = null; }
+      const claims = user ? JSON.stringify({ sub: user.id, role: 'authenticated', ...(aal === 'aal1' || aal === 'aal2' ? { aal } : {}) }) : '';
+      const asRole = user ? `set request.jwt.claim.sub='${user.id}'; set request.jwt.claims='${claims}'; set role authenticated;` : `set request.jwt.claim.sub=''; set request.jwt.claims=''; set role anon;`;
       let raw = ''; for await (const chunk of req) raw += chunk;
       const body = raw ? JSON.parse(raw) : null;
       const values = []; const param = v => { values.push(v); return `$${values.length}`; };
@@ -244,6 +248,8 @@ async function startBridge(db, { users, log = () => {} }) {
         if (req.method === 'POST') {
           const list = Array.isArray(body) ? body : [body];
           const out = [];
+          const represents = /return=representation/.test(prefer);
+          const cols = represents ? await selectList(db, table, url.searchParams.get('select'), 't') : '1';
           await db.exec('begin');
           try {
             for (const row of list) {
@@ -251,16 +257,22 @@ async function startBridge(db, { users, log = () => {} }) {
               // Upsert like PostgREST (Prefer: resolution=merge-duplicates + ?on_conflict=col): every payload column is SET.
               const conflict = url.searchParams.get('on_conflict');
               const upsert = conflict && /resolution=merge-duplicates/.test(prefer) ? ` on conflict (${q(conflict)}) do update set ${keys.map(k => `${q(k)} = excluded.${q(k)}`).join(', ')}` : '';
-              const r = (await db.query(`insert into public.${q(table)} (${keys.map(q).join(', ')}) values (${keys.map((_, i) => `$${i + 1}`).join(', ')})${upsert} returning *`, await Promise.all(keys.map(k => value(table, k, row[k]))))).rows[0];
-              out.push(r.id);
+              // Project the mutation itself: staff tables use user_id/composite keys, not an id UUID.
+              // SQL JSON also preserves timestamptz precision for the next optimistic update.
+              const result = await db.query(`with changed as (
+                insert into public.${q(table)} as t (${keys.map(q).join(', ')}) values (${keys.map((_, i) => `$${i + 1}`).join(', ')})${upsert} returning ${cols}
+              ) select coalesce(jsonb_agg(to_jsonb(changed)), '[]'::jsonb) v from changed`, await Promise.all(keys.map(k => value(table, k, row[k]))));
+              out.push(...result.rows[0].v);
+            }
+            if (wantsObject && out.length !== 1) {
+              await db.exec('rollback');
+              return send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${out.length} rows` });
             }
             await db.exec('commit');
           } catch (e) { await db.exec('rollback'); throw e; }
           log('insert', table);
-          if (!/return=representation/.test(prefer)) return send(201);
-          const cols = await selectList(db, table, url.searchParams.get('select'), 't');
-          const rows = (await db.query(`select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) v from (select ${cols} from public.${q(table)} t where t.id = any($1::uuid[])) r`, [out])).rows[0].v;
-          return send(201, wantsObject ? rows[0] : rows);
+          if (!represents) return send(201);
+          return send(201, wantsObject ? out[0] : out);
         }
         if (req.method === 'PATCH') {
           const keys = Object.keys(body);
@@ -274,20 +286,22 @@ async function startBridge(db, { users, log = () => {} }) {
             const r = await relation(db, table, inner[1]);
             where += (where ? ' and ' : ' where ') + `exists(select 1 from public.${q(inner[1])} rel where rel.${q(r.remote)} = t.${q(r.local)})`;
           }
+          const represents = /return=representation/.test(prefer);
+          const cols = represents ? await selectList(db, table, url.searchParams.get('select'), 't') : '1';
           await db.exec('begin');
-          let ids;
+          let rows;
           try {
-            ids = (await db.query(`update public.${q(table)} t set ${sets.join(', ')}${where} returning t.id`, values)).rows.map(r => r.id);
-            if (wantsObject && ids.length !== 1) {
+            rows = (await db.query(`with changed as (
+              update public.${q(table)} t set ${sets.join(', ')}${where} returning ${cols}
+            ) select coalesce(jsonb_agg(to_jsonb(changed)), '[]'::jsonb) v from changed`, values)).rows[0].v;
+            if (wantsObject && rows.length !== 1) {
               await db.exec('rollback');
-              return send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${ids.length} rows` });
+              return send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${rows.length} rows` });
             }
             await db.exec('commit');
           } catch (error) { await db.exec('rollback'); throw error; }
-          log('update', table, ids.length);
-          if (!/return=representation/.test(prefer)) return send(204);
-          const cols = await selectList(db, table, url.searchParams.get('select'), 't');
-          const rows = (await db.query(`select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) v from (select ${cols} from public.${q(table)} t where t.id = any($1::uuid[])) r`, [ids])).rows[0].v;
+          log('update', table, rows.length);
+          if (!represents) return send(204);
           if (wantsObject) return rows.length === 1 ? send(200, rows[0]) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `The result contains ${rows.length} rows` });
           return send(200, rows);
         }

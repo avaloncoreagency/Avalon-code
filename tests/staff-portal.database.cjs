@@ -9,6 +9,92 @@ const EMP1="00000000-0000-4000-8000-0000000000c3";
 const EMP2="00000000-0000-4000-8000-0000000000d4";
 const OUT="00000000-0000-4000-8000-0000000000e5";
 
+test("staff contact listing stays revoked after an interleaved late owner upsert", {timeout:120000}, async t=>{
+ const db=new PGlite();t.after(()=>db.close());
+ const ADMIN="00000000-0000-4000-8000-0000000000f6";
+ const PENDING="00000000-0000-4000-8000-000000000077";
+ const FIRST_CONTACT="00000000-0000-4000-8000-000000000088";
+ await db.exec(fs.readFileSync("tests/sql/00_supabase_stub.sql","utf8"));
+ for(const id of [MIGUEL,SAMUEL,EMP1,EMP2,OUT,ADMIN,PENDING,FIRST_CONTACT])
+   await db.query("insert into auth.users(id) values($1)",[id]);
+ for(const file of fs.readdirSync("supabase/migrations").filter(f=>f.endsWith(".sql")).sort()){
+   await db.exec(fs.readFileSync("supabase/migrations/"+file,"utf8"));
+   if(file.startsWith("20261102053022")) await db.query(`insert into agency_memberships(user_id,role) values
+     ($1,'owner'),($2,'owner'),($3,'operator'),($4,'operator'),($5,'admin'),($6,'operator'),($7,'operator')`,
+     [MIGUEL,SAMUEL,EMP1,EMP2,ADMIN,PENDING,FIRST_CONTACT]);
+ }
+ await db.query("insert into auth.mfa_factors(user_id,status) values($1,'verified'),($2,'verified')",[EMP1,EMP2]);
+ const as=async id=>{
+   await db.exec("reset role");
+   await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:id,aal:'aal2'})]);
+   await db.exec("set role authenticated");
+ };
+ const rows=async(sql,params)=>(await db.query(sql,params)).rows;
+ const upsert=id=>db.query(`insert into staff_contacts(user_id,display_name,is_listed) values($1,'Synthetic contact',true)
+   on conflict(user_id) do update set display_name=excluded.display_name,is_listed=excluded.is_listed`,[id]);
+ const listed=async id=>(await rows("select is_listed from staff_contacts where user_id=$1",[id]))[0]?.is_listed;
+ await as(MIGUEL);
+ await db.query(`insert into staff_portal_access(user_id,active,can_message,commercial_permissions)
+   values($1,true,true,array['sales_history']),($2,true,true,'{}'),($3,true,false,'{}')`,[EMP1,EMP2,ADMIN]);
+ await upsert(EMP1);await upsert(EMP2);
+ assert.equal(await listed(EMP1),true,'an active operator can be listed');
+
+ // Deterministic interleaving of the two application writes. PGlite has one session;
+ // this is not a multi-process lock/wait test. SQL lock-order reasoning lives in the migration.
+ await db.query("update staff_portal_access set active=true where user_id=$1",[EMP1]); // owner A: access saved
+ await db.query(`update staff_portal_access set active=false,can_message=false,can_create_casefiles=false,
+   can_create_events=false,commercial_permissions='{}' where user_id=$1`,[EMP1]); // owner B: remove
+ assert.equal(await listed(EMP1),false,'existing revocation trigger unlists the contact');
+ await upsert(EMP1); // owner A: delayed address-book write
+ assert.equal(await listed(EMP1),false,'late upsert must not list a removed operator');
+ await db.query("update staff_contacts set is_listed=true where user_id=$1",[EMP1]);
+ assert.equal(await listed(EMP1),false,'direct UPDATE cannot bypass the same rule');
+ assert.deepEqual((await rows(`select active,can_message,can_create_casefiles,can_create_events,commercial_permissions
+   from staff_portal_access where user_id=$1`,[EMP1]))[0],{
+   active:false,can_message:false,can_create_casefiles:false,can_create_events:false,commercial_permissions:[],
+ },'contact writes never reactivate access or restore permissions');
+
+ await as(EMP2);
+ assert.equal((await rows("select * from staff_contacts where user_id=$1",[EMP1])).length,0,'active colleagues cannot address the removed employee');
+ await assert.rejects(db.query("insert into staff_private_messages(recipient_id,body) values($1,'Synthetic message')",[EMP1]),{code:'42501'});
+ await as(EMP1);
+ assert.equal((await rows("select crm_private.staff_active() active"))[0].active,false,'the same AAL2 claims stay denied');
+ assert.equal((await rows("select * from staff_contacts")).length,0);
+
+ await as(MIGUEL);
+ await db.query("insert into staff_portal_access(user_id,active) values($1,true)",[FIRST_CONTACT]);
+ await db.query("update staff_portal_access set active=false where user_id=$1",[FIRST_CONTACT]);
+ assert.equal(await listed(FIRST_CONTACT),undefined,'removal may happen before the first contact exists');
+ await upsert(FIRST_CONTACT);
+ assert.equal(await listed(FIRST_CONTACT),false,'the first delayed INSERT stays unlisted too');
+ await upsert(PENDING);
+ assert.equal(await listed(PENDING),false,'operator without an access row stays unlisted');
+ assert.equal((await rows("select * from staff_portal_access where user_id=$1",[PENDING])).length,0,'the listing guard does not create access rows');
+ await upsert(ADMIN);
+ assert.equal(await listed(ADMIN),false,'the actor being an owner cannot make an admin target an active operator');
+ await assert.rejects(upsert(OUT),{code:'23503'},'an Auth identity without trusted membership cannot be inserted');
+ for(const owner of [MIGUEL,SAMUEL]){
+   await upsert(owner);
+   assert.equal(await listed(owner),true,'both trusted owners retain their existing contact behavior');
+ }
+ await assert.rejects(db.query("update staff_contacts set user_id=$1 where user_id=$2",[OUT,EMP1]),
+   /staff_contact_identity_immutable/,'moving the contact must not bypass the insert lock order');
+
+ await db.query("update staff_portal_access set active=true where user_id=$1",[EMP1]);
+ await upsert(EMP1);
+ assert.equal(await listed(EMP1),true,'a fresh activation can list the operator again');
+ await db.exec("begin");
+ await db.query("update staff_portal_access set active=false where user_id=$1",[EMP1]);
+ await upsert(EMP1);
+ assert.equal(await listed(EMP1),false);
+ await db.exec("rollback");
+ assert.equal(await listed(EMP1),true,'rollback restores the contact with the access transaction');
+ assert.equal((await rows("select active from staff_portal_access where user_id=$1",[EMP1]))[0].active,true);
+ const guard=(await rows(`select p.prosecdef,p.provolatile,has_function_privilege('authenticated',p.oid,'execute') callable
+   from pg_proc p where p.oid='crm_private.staff_contact_listing_guard()'::regprocedure`))[0];
+ assert.deepEqual(guard,{prosecdef:false,provolatile:'v',callable:false},'the trigger is volatile, invoker-only and not a new callable API');
+});
+
 test("commercial history returns the active agent's sales and commissions only, with pagination and MFA", {timeout:120000}, async t=>{
  const db = new PGlite();
  t.after(()=>db.close());
@@ -24,7 +110,7 @@ test("commercial history returns the active agent's sales and commissions only, 
  };
  await db.query("insert into agency_memberships(user_id,role) values ($1,'owner'),($2,'operator'),($3,'operator')", [MIGUEL, EMP1, EMP2]);
  await as(MIGUEL);
- await db.query("insert into staff_portal_access(user_id,active) values ($1,true),($2,true)", [EMP1, EMP2]);
+ await db.query("insert into staff_portal_access(user_id,active,job_title,commercial_permissions) values ($1,true,'seller',array['sales_history','commission_history']),($2,true,'seller',array['sales_history','commission_history'])", [EMP1, EMP2]);
  await db.exec("reset role");
  const client = (await db.query("insert into crm_clients(legal_name,source,owner_id,created_by) values('Cliente sintético','QA',$1,$1) returning id", [MIGUEL])).rows[0].id;
  const sales = (await db.query(`
@@ -41,7 +127,14 @@ test("commercial history returns the active agent's sales and commissions only, 
      ($2,$3,'sale',$5,'Synthetic other agreement',67.89,'USD',67.89,$6)`,
    [ownSale.id, otherSale.id, client, EMP1, EMP2, MIGUEL]);
  const read = async (page=0)=>(await db.query("select * from public.staff_own_commercial_history($1)",[page])).rows;
+ // Employees must enrol a verified authenticator: without one, no AAL2 session can open Staff data.
  await as(EMP1);
+ assert.deepEqual(await read(),[], "no verified factor: Staff data stays closed");
+ await as(EMP1,'aal2');
+ assert.deepEqual(await read(),[], "a forged aal2 claim without a verified factor is not enough");
+ await db.exec("reset role");
+ await db.query("insert into auth.mfa_factors(user_id,status) values ($1,'verified'),($2,'verified')", [EMP1, EMP2]);
+ await as(EMP1,'aal2');
  const first = await read(), second = await read(1);
  assert.equal(first.length,26);
  assert.equal(second.length,7);
@@ -57,18 +150,20 @@ test("commercial history returns the active agent's sales and commissions only, 
  assert.ok(own.every(r=>r.sale_number!==otherSale.sale_number));
  assert.equal((await db.query("select * from public.crm_commissions")).rows.length,0);
  assert.equal((await db.query("select * from public.crm_sales")).rows.length,0);
- await as(EMP2);
+ await as(EMP2,'aal2');
  assert.deepEqual((await read()).map(r=>r.amount).sort(),['67.89',null]);
  await as(MIGUEL);
  assert.deepEqual(await read(),[]);
- await db.exec("reset role");
- await db.query("insert into auth.mfa_factors(user_id,status) values ($1,'verified')", [EMP1]);
  await as(EMP1);
- assert.deepEqual(await read(),[]);
+ assert.deepEqual(await read(),[], "an AAL1 session never reads Staff data");
  await as(EMP1,'aal2');
  assert.equal((await read()).length,26);
  await as(MIGUEL);
- await db.query("update staff_portal_access set active=false where user_id=$1",[EMP1]);
+ await db.query("update staff_portal_access set commercial_permissions='{}' where user_id=$1",[EMP1]);
+ await as(EMP1,'aal2');
+ assert.deepEqual(await read(),[], "explicit history grants revoked without modifying any commission record");
+ await as(MIGUEL);
+ await db.query("update staff_portal_access set commercial_permissions=array['sales_history','commission_history'],active=false where user_id=$1",[EMP1]);
  await as(EMP1,'aal2');
  assert.deepEqual(await read(),[], "suspension takes effect for the same AAL2 session");
  await db.exec("reset role; set role anon;");
@@ -90,7 +185,9 @@ test("staff portal: owner-granted clients, isolated personal dossiers, private D
        ('${MIGUEL}','owner'),('${SAMUEL}','owner'),
        ('${EMP1}','operator'),('${EMP2}','operator')`);
  }
- const as=u=>db.exec(`reset role;set request.jwt.claim.sub='${u}';set role authenticated;`);
+ // Every session is an AAL2 session and every employee has a verified authenticator (Staff MFA is mandatory).
+ await db.exec(`insert into auth.mfa_factors(user_id,status) select m.user_id,'verified' from agency_memberships m where m.role='operator'`);
+ const as=u=>db.exec(`reset role;set request.jwt.claim.sub='${u}';set request.jwt.claims='{"sub":"${u}","aal":"aal2"}';set role authenticated;`);
  const q=(sql,params)=>db.query(sql,params).then(r=>r.rows);
  const n=async sql=>Number((await q(`select count(*) n from ${sql}`))[0].n);
 
@@ -166,12 +263,14 @@ test("staff v1.1: job title is not authorization; seller sees only own granted l
    await db.exec(fs.readFileSync("supabase/migrations/"+file,"utf8"));
    if(file.startsWith("20261102053022")) await db.exec(`insert into agency_memberships(user_id,role) values ('${MIGUEL}','owner'),('${EMP1}','operator'),('${EMP2}','operator')`);
  }
- const as=u=>db.exec(`reset role;set request.jwt.claim.sub='${u}';set role authenticated;`);
+ // Every session is an AAL2 session and every employee has a verified authenticator (Staff MFA is mandatory).
+ await db.exec(`insert into auth.mfa_factors(user_id,status) select m.user_id,'verified' from agency_memberships m where m.role='operator'`);
+ const as=u=>db.exec(`reset role;set request.jwt.claim.sub='${u}';set request.jwt.claims='{"sub":"${u}","aal":"aal2"}';set role authenticated;`);
  const q=(sql,p)=>db.query(sql,p).then(r=>r.rows);
  await as(MIGUEL);
  const [lead]=await q("insert into crm_leads(company,contact,email,phone,source,owner_id,value) values('Lead Sintético','Ana','ana@example.invalid','+10000000','Test',$1,9999) returning id",[MIGUEL]);
  const [other]=await q("insert into crm_leads(company,contact,source,owner_id) values('Otro Lead','Bo','Test',$1) returning id",[MIGUEL]);
- await q("insert into staff_portal_access(user_id,active,job_title) values($1,true,'seller'),($2,true,'operator')",[EMP1,EMP2]);
+ await q("insert into staff_portal_access(user_id,active,job_title) values($1,true,'support'),($2,true,'operator')",[EMP1,EMP2]);
  // A job title can only be one of the defined profiles.
  await assert.rejects(q("update staff_portal_access set job_title='owner' where user_id=$1",[EMP1]),/check/i);
  await q("insert into staff_lead_grants(user_id,lead_id,access_level) values($1,$2,'view')",[EMP1,lead.id]);
@@ -204,9 +303,21 @@ test("staff v1.1: job title is not authorization; seller sees only own granted l
  await q("update staff_lead_grants set active=false where user_id=$1",[EMP1]);
  await as(EMP1);
  assert.equal((await q("select count(*)::int n from staff_my_leads()"))[0].n,0,"revoked lead disappears");
+ // Sellers: the exclusive assignment (crm_leads.owner_id) is the only source of truth; a legacy grant can neither give
+ // nor take away a seller's lead, and reassigning the lead moves the mirror grant with it.
+ await as(MIGUEL);
+ await q("update staff_portal_access set job_title='seller' where user_id=$1",[EMP2]);
+ await assert.rejects(q("insert into staff_lead_grants(user_id,lead_id,access_level) values($1,$2,'view')",[EMP2,other.id]),/staff_lead_use_assignment/);
+ await q("insert into staff_lead_grants(user_id,lead_id,access_level) values($1,$2,'view') on conflict (user_id,lead_id) do update set active=true, access_level='view'",[EMP1,other.id]);
+ await q("update crm_leads set owner_id=$1 where id=$2",[EMP2,other.id]);
+ assert.deepEqual(await q("select access_level,active from staff_lead_grants where user_id=$1 and lead_id=$2",[EMP2,other.id]),[{access_level:"work",active:true}],"assignment creates the mirror grant");
+ assert.deepEqual(await q("select active from staff_lead_grants where user_id=$1 and lead_id=$2",[EMP1,other.id]),[{active:false}],"assignment to a seller is exclusive");
+ await assert.rejects(q("update staff_lead_grants set active=false where user_id=$1 and lead_id=$2",[EMP2,other.id]),/staff_lead_use_assignment/,"revoking a seller's lead goes through reassignment");
+ await q("update crm_leads set owner_id=$1 where id=$2",[MIGUEL,other.id]);
+ assert.deepEqual(await q("select active from staff_lead_grants where user_id=$1 and lead_id=$2",[EMP2,other.id]),[{active:false}],"returning the lead closes the seller's grant");
  await as(MIGUEL);
  const ev=(await q("select action from staff_permission_events where lead_id is not null order by id")).map(r=>r.action);
- assert.deepEqual(ev,["lead_granted","lead_changed","lead_revoked"]);
+ assert.deepEqual(ev,["lead_granted","lead_changed","lead_revoked","lead_granted","lead_revoked","lead_granted","lead_revoked"],"assignment moves are audited too");
  await as(EMP1);
  assert.equal((await q("select count(*)::int n from staff_permission_events"))[0].n,0,"audit is owner-only");
  await db.exec("reset role");
@@ -214,7 +325,7 @@ test("staff v1.1: job title is not authorization; seller sees only own granted l
  assert.equal(anon,false,"anon cannot call staff_my_leads");
 });
 
-test('enrolled MFA gates direct owner/Staff RLS and lead RPC without changing opt-in policy', {timeout:120000}, async t => {
+test('MFA gates direct owner/Staff RLS and lead RPC: mandatory for employees, opt-in for owners', {timeout:120000}, async t => {
  const db = new PGlite(); t.after(()=>db.close());
  await db.exec(fs.readFileSync('tests/sql/00_supabase_stub.sql','utf8'));
  await db.query('insert into auth.users(id) values ($1),($2),($3),($4)', [MIGUEL,EMP1,EMP2,OUT]);
@@ -235,18 +346,24 @@ test('enrolled MFA gates direct owner/Staff RLS and lead RPC without changing op
  await db.query("insert into staff_lead_grants(user_id,lead_id,access_level) values($1,$2,'work')",[EMP1,lead]);
  await db.query("insert into staff_contacts(user_id,display_name,is_listed) values($1,'Synthetic B',true)",[EMP2]);
  await db.query("insert into staff_work_items(idempotency_key,kind,origin,assignee_id,title,due_at) values(gen_random_uuid(),'task','staff_assigned',$1,'MFA QA task',now())",[EMP1]);
- await as(EMP1);
+ // Staff MFA is mandatory: without a verified factor an employee reads and writes nothing, whatever the claim says.
+ for (const aal of ['aal1','aal2']) {
+   await as(EMP1,aal);
+   assert.equal((await rows('select * from staff_my_leads()')).length,0,'no factor: lead projection closed');
+   await assertStaffRows(0);
+   await assert.rejects(db.query("insert into staff_casefiles(title) values('Denied')"),/row-level security|permission denied/i);
+ }
+ await db.exec('reset role');
+ await db.query("insert into auth.mfa_factors(user_id,status) values($1,'unverified')",[EMP1]);
+ await as(EMP1,'aal2');
+ assert.equal((await rows('select * from staff_my_leads()')).length,0,'an unverified factor is not enrolment');
+ await db.exec('reset role');
+ await db.query("insert into auth.mfa_factors(user_id,status) values($1,'verified'),($2,'verified'),($3,'verified')",[EMP1,EMP2,MIGUEL]);
+ await as(EMP1,'aal2');
  await db.query("insert into staff_private_messages(recipient_id,body) values($1,'MFA QA message')",[EMP2]);
  await db.query("insert into staff_casefiles(title) values('MFA synthetic dossier')");
  await assertStaffRows(1);
  assert.equal((await rows('select * from staff_my_leads()')).length,1);
- // Only a verified factor changes the existing opt-in policy.
- await db.exec('reset role');
- await db.query("insert into auth.mfa_factors(user_id,status) values($1,'unverified')",[EMP1]);
- await as(EMP1);
- assert.equal((await rows('select * from staff_my_leads()')).length,1);
- await db.exec('reset role');
- await db.query("insert into auth.mfa_factors(user_id,status) values($1,'verified'),($2,'verified')",[EMP1,MIGUEL]);
  await as(MIGUEL);
  assert.equal((await rows('select * from crm_leads')).length,0,'enrolled owner AAL1 cannot read CRM directly');
  assert.equal((await rows('select os_private.is_owner() allowed'))[0].allowed,false,'OS owner gate matches CRM');

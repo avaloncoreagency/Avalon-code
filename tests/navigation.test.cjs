@@ -64,3 +64,12 @@ test('dashboard and settings report CRM state from real tables, not owner names'
   const settings = read('src/app/admin/settings/page.tsx');
   for (const m of ['20261102085430_crm_core.sql', '20261102170000_avalon_sales_core.sql', '20261102180000_crm_pipeline_13.sql']) assert.ok(settings.includes(m), m);
 });
+
+test('engineering tools enter through Settings and Dev Bridge stays out of the primary menu', () => {
+  assert.doesNotMatch(read('src/components/suite/suite.tsx'), /href:\s*["']\/admin\/dev-bridge/);
+  assert.doesNotMatch(read('src/components/crm/navigation.tsx'), /href=["']\/admin\/dev-bridge/);
+  const settings = read('src/app/admin/settings/page.tsx');
+  assert.ok(settings.indexOf('id="developer-mode"') < settings.indexOf('id="status"'));
+  assert.match(read('src/app/admin/dev-bridge/page.tsx'), /<DevModeFrame>/);
+  assert.match(read('src/app/admin/dev-bridge/ledger/page.tsx'), /<DevModeFrame>/);
+});

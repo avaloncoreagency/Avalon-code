@@ -23,7 +23,7 @@ export default async function ChatbotProject({params,searchParams}:{params:Promi
     <PageHeader eyebrow="AI Chatbots" title={project.data?.name??"—"}
       description={project.data?.description||undefined}
       crumbs={[{href:"/admin/workspace/ai-communications",label:"AI Communications Hub"},{href:BASE,label:"AI Chatbots"}]}
-      actions={project.data?<Link href={`${BASE}/${id}/studio`}>{pick(lang,"Abrir Constructor","Open Builder")}</Link>:undefined}/>
+      actions={project.data?<><Link href={`${BASE}/${id}/studio`}>{pick(lang,"Abrir Constructor","Open Builder")}</Link><Link href={`/admin/workspace/library/${id}`}>{pick(lang,"Código fuente","Source code")}</Link></>:undefined}/>
     <Flash lang={lang} ok={param(query,"ok")} error={param(query,"error")}/>
     {project.error?<DbNotice lang={lang} error={project.error}/>:project.data&&<>
       <Panel title={pick(lang,"Constructor web","Web builder")}>

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { back, field, ownerForAction, uuidField } from "@/lib/os/actions";
 import { assertClientProject, clientProjectName, deployStatic, getDeployment, vercelConfig, VercelError } from "@/lib/project-bridge/vercel";
+import { loadVersionManifest } from "@/lib/project-bridge/manifest";
 import { supabaseStore } from "@/lib/project-bridge/supabase";
 
 const LIB = "/admin/workspace/library";
@@ -35,6 +36,33 @@ export async function assignClient(form: FormData) {
   back(`${LIB}/${project}`, { ok: "client_assigned" });
 }
 
+/** The owner supplies editorial evidence. The server checks every stored byte in the exact private version. */
+export async function recordSourceReview(form: FormData) {
+  const { supabase } = await ownerForAction();
+  const project = uuidField(form, "project_id"), version = uuidField(form, "version_id");
+  if (!project || !version) back(LIB, { error: "invalid" });
+  const returnToVersion = (error?: string): never =>
+    back(`${LIB}/${project}`, error ? { version, error } : { version, ok: "source_reviewed" });
+  const evidence = field(form, "evidence").trim();
+  if (field(form, "confirmed") !== "yes" || evidence.length < 12 || evidence.length > 2000) returnToVersion("source_review_required");
+  const record = await supabase.from("os_project_versions").select("file_count,sealed").eq("id",version).eq("project_id",project).maybeSingle();
+  if (record.error || !record.data?.sealed) return returnToVersion("files_unavailable");
+  const files = await loadVersionManifest(supabase,version,record.data.file_count);
+  if (!files) return returnToVersion("files_unavailable");
+  const store = supabaseStore(supabase);
+  for (let start = 0; start < files.length; start += 8) {
+    const valid = await Promise.all(files.slice(start,start+8).map(async file => {
+      const bytes = await store.get("blobs/" + file.sha256);
+      return bytes && bytes.length === Number(file.size) && createHash("sha256").update(bytes).digest("hex") === file.sha256;
+    }));
+    if (!valid.every(Boolean)) returnToVersion("blob_missing");
+  }
+  const result = await supabase.from("os_source_reviews").insert({ project_id:project,version_id:version,evidence });
+  if (result.error && result.error.code !== "23505") returnToVersion("source_review_required");
+  revalidatePath(`${LIB}/${project}`);
+  returnToVersion();
+}
+
 /** Owner approval for a production publication of ONE exact version (single use, 24 h). */
 export async function approvePublication(form: FormData) {
   const { supabase } = await ownerForAction();
@@ -42,7 +70,7 @@ export async function approvePublication(form: FormData) {
   if (!project || !version) back(LIB, { error: "invalid" });
   if (field(form, "confirm") !== "PUBLICAR") back(`${LIB}/${project}`, { error: "confirm_required" });
   const r = await supabase.from("os_project_publish_approvals").insert({ project_id: project, version_id: version, note: field(form, "note").slice(0, 500) });
-  if (r.error) back(`${LIB}/${project}`, { error: "approval_failed" });
+  if (r.error) back(`${LIB}/${project}`, { error: r.error.message.includes("source_review_required") ? "source_review_required" : "approval_failed" });
   back(`${LIB}/${project}`, { ok: "approved" });
 }
 
@@ -71,19 +99,20 @@ export async function deployVersion(form: FormData) {
   }
   const idem = field(form, "idempotency_key").slice(0, 100) || "deploy-" + randomBytes(8).toString("hex");
   const row = await supabase.from("os_project_deployments").insert({ project_id: project, version_id: version, target, vercel_project: vercelProject, approval_id: approval, idempotency_key: idem }).select("id").single();
-  if (row.error || !row.data) back(path, { error: row.error?.code === "0A000" ? "needs_build_not_supported" : row.error?.code === "42501" ? "approval_required" : "deploy_not_registered" });
+  if (row.error || !row.data) back(path, { error: row.error?.message.includes("source_review_required") ? "source_review_required" : row.error?.code === "0A000" ? "needs_build_not_supported" : row.error?.code === "42501" ? "approval_required" : "deploy_not_registered" });
   const depId = row.data.id;
   const fail = async (code: string) => {
     await supabase.from("os_project_deployments").update({ state: code === "first_deployment_is_production" ? "blocked" : "error", error_code: code.slice(0, 200) }).eq("id", depId);
     back(path, { error: code.split(":")[0] });
   };
-  const files = await supabase.from("os_project_files").select("path,sha256").eq("version_id", version).limit(2000);
-  if (files.error || !files.data?.length) return fail("files_unavailable");
+  const record = await supabase.from("os_project_versions").select("file_count").eq("id",version).eq("project_id",project).eq("sealed",true).maybeSingle();
+  const files = record.data && await loadVersionManifest(supabase,version,record.data.file_count);
+  if (!files) return fail("files_unavailable");
   const store = supabaseStore(supabase);
   const payload: { path: string; bytes: Uint8Array }[] = [];
-  for (const f of files.data) {
+  for (const f of files) {
     const bytes = await store.get("blobs/" + f.sha256);
-    if (!bytes) return fail("blob_missing");
+    if (!bytes || createHash("sha256").update(bytes).digest("hex") !== f.sha256) return fail("blob_missing");
     payload.push({ path: f.path, bytes });
   }
   try {
@@ -122,23 +151,33 @@ export async function refreshDeployment(form: FormData) {
 export async function createApiToken(form: FormData) {
   const { supabase, user } = await ownerForAction();
   const name = field(form, "name").trim().slice(0, 80);
-  const days = Math.min(90, Math.max(1, Number(field(form, "days")) || 30));
+  const profile = field(form,"scope");
+  const source = profile === "source_reference";
+  const days = Math.min(source ? 7 : 90, Math.max(1, Number(field(form, "days")) || (source ? 1 : 30)));
+  const project = uuidField(form,"project"), version = uuidField(form,"version");
+  if (source && (!project || !version)) back(`${LIB}/tokens`, {error:"invalid"});
+  if (source) {
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assurance.error || assurance.data?.currentLevel !== "aal2")
+      back(`${LIB}/tokens`, {project:project!,version:version!,error:"source_mfa_required"});
+  }
   // Fixed profiles only (least privilege); the database re-checks the allowed scope set.
   const PROFILES: Record<string, string[]> = {
     create: ["import:create", "import:read"], read: ["import:read"],
     code_agent: ["code:deliver", "code:pull"], code_integrator: ["code:integrate", "code:pull"], code_pull: ["code:pull"],
   };
-  const scopes = PROFILES[field(form, "scope")] ?? PROFILES.create;
+  const scopes = source ? ["source:reference"] : Object.hasOwn(PROFILES,profile) ? PROFILES[profile] : PROFILES.create;
   if (!name) back(`${LIB}/tokens`, { error: "name_required" });
   const token = "avb_" + randomBytes(24).toString("base64url");
   const r = await supabase.from("os_project_api_tokens").insert({
     name, token_sha256: createHash("sha256").update(token).digest("hex"), prefix: token.slice(0, 8), scopes,
     expires_at: new Date(Date.now() + days * 86400e3).toISOString(), created_by: user.id,
+    ...(source ? {source_project_id:project,source_version_id:version} : {}),
   });
   if (r.error) back(`${LIB}/tokens`, { error: "token_failed" });
   const { cookies } = await import("next/headers");
   (await cookies()).set("avalon_bridge_new_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: `${LIB}/tokens`, maxAge: 120 });
-  back(`${LIB}/tokens`, { ok: "token_created" });
+  back(`${LIB}/tokens`, source ? {ok:"token_created",project:project!,version:version!} : {ok:"token_created"});
 }
 
 export async function revokeApiToken(form: FormData) {
@@ -162,3 +201,19 @@ export async function reviewCodeDelivery(form: FormData) {
   back(`${LIB}/code`, { ok: decision === "approved" ? "delivery_approved" : "delivery_rejected" });
 }
 
+
+export async function recordSourceRecovery(form: FormData) {
+  const { supabase } = await ownerForAction();
+  const project = uuidField(form,"project_id"), version = uuidField(form,"version_id");
+  if (!project || !version) back(LIB,{error:"invalid"});
+  const archive = field(form,"archive_sha256").trim().toLowerCase();
+  const label = field(form,"backup_label").trim(), evidence = field(form,"evidence").trim();
+  const path = `${LIB}/${project}`;
+  if (field(form,"restored") !== "yes" || !/^[a-f0-9]{64}$/.test(archive) ||
+      label.length < 4 || label.length > 160 || evidence.length < 12 || evidence.length > 2000)
+    back(path,{version,error:"recovery_invalid"});
+  const r = await supabase.from("os_source_recoveries").insert({
+    project_id:project,version_id:version,archive_sha256:archive,backup_label:label,evidence,
+  });
+  back(path,r.error ? {version,error:"recovery_invalid"} : {version,ok:"recovery_recorded"});
+}

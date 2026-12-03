@@ -1,6 +1,6 @@
 import { OWNER_NAMES } from "@/lib/identity/owners";
 import Link from "next/link";
-import { Suite } from "@/components/suite/suite";
+import { DevModeFrame } from "../../settings/dev-mode/frame";
 import { requireOwner } from "@/lib/auth/session";
 import { getLang } from "@/lib/i18n-server";
 import { pick } from "@/lib/i18n";
@@ -31,14 +31,14 @@ export default async function DevBridgeLedger({ searchParams }: { searchParams: 
 
   const header = <header className={b.hero}>
     <small>AVALON / ENGINEERING / LEDGER</small>
-    <h1>Dev Bridge <span>3.0</span></h1>
+    <h2>Dev Bridge <span>3.0</span></h2>
     <p>{t("Registro verificable de sesiones, contribuciones, horas declaradas y compromisos de Miguel Hobaica y Samuel Muñoz. Sin vigilancia oculta: solo se registra lo que cada agente o propietario envía.", "Verifiable record of sessions, contributions, declared hours and commitments for Miguel Hobaica and Samuel Muñoz. No hidden monitoring: only what each agent or owner sends is recorded.")}</p>
     <p><Link href="/admin/dev-bridge">{t("← Dev Bridge 2.0 (GitHub, Vercel, Supabase)", "← Dev Bridge 2.0 (GitHub, Vercel, Supabase)")}</Link></p>
     {flash}
   </header>;
 
-  if (l.state !== "ready") return <Suite active="dev-bridge"><div className={b.bridge}>{header}
-    <section className={b.section}><h2>{t("Registro no disponible", "Ledger unavailable")}</h2><p>{L2(LEDGER_ERRORS[l.state])}</p></section></div></Suite>;
+  if (l.state !== "ready") return <DevModeFrame><div className={b.bridge}>{header}
+    <section className={b.section}><h2>{t("Registro no disponible", "Ledger unavailable")}</h2><p>{L2(LEDGER_ERRORS[l.state])}</p></section></div></DevModeFrame>;
 
   const stats = Object.fromEntries(OWNERS.map(o => [o, ownerStats(o, l, p.from, p.to)])) as Record<Owner, ReturnType<typeof ownerStats>>;
   const inRange = (iso: string) => { const x = Date.parse(iso); return x >= p.from && x < p.to; };
@@ -50,7 +50,7 @@ export default async function DevBridgeLedger({ searchParams }: { searchParams: 
   const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(iso));
   const entries = effectiveEntries(l.entries);
 
-  return <Suite active="dev-bridge"><div className={b.bridge}>{header}
+  return <DevModeFrame><div className={b.bridge}>{header}
 
     {!l.me && <section className={b.section} aria-labelledby="who">
       <h2 id="who">{t("¿Quién eres en el registro?", "Who are you in the ledger?")}</h2>
@@ -220,5 +220,5 @@ export default async function DevBridgeLedger({ searchParams }: { searchParams: 
         <p>{t("Sin conexión, los eventos quedan en .dev-bridge/outbox.jsonl y se reenvían sin duplicarse. El tiempo de sesión usa la hora del servidor.", "Offline, events stay in .dev-bridge/outbox.jsonl and are resent without duplicates. Session time uses server time.")}</p>
       </details>
     </section>
-  </div></Suite>;
+  </div></DevModeFrame>;
 }

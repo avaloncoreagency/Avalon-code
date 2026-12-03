@@ -16,6 +16,14 @@ const form = values => ({ get: name => (name in values ? values[name] : null) })
 const base = { idempotency_key: KEY, client_mode: 'new', legal_name: '  Nova Restaurant ', line_0_service: 'desarrollo-web', line_0_price: '2000' };
 const code = fn => { try { fn(); return 'ok'; } catch (e) { return e.code ?? e.message; } };
 
+test('the administrative sale status describes reported signature evidence', () => {
+  assert.equal(d.parseSaleForm(form({ ...base, contract_status: 'signed' })).contract_status, 'signed');
+  assert.equal(d.label('es', 'signed'), 'Firma reportada');
+  assert.equal(d.label('en', 'signed'), 'Signature reported');
+  assert.equal(d.tone('signed'), 'warn');
+  assert.equal(d.tone('verified'), 'ok');
+});
+
 test('Nova Restaurant form builds a minimal RPC payload with three lines', () => {
   const r = d.parseSaleForm(form({ ...base, website: 'https://nova.example.invalid', contact_0_name: 'Ana', contact_0_email: 'ANA@Nova.example.invalid',
     line_1_service: 'recepcionista-ia', line_1_price: '1500', line_2_service: 'marketing-mensual', line_2_price: '700', upfront_amount: '1750', currency: 'usd' }));

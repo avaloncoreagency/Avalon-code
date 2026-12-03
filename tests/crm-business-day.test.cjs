@@ -50,6 +50,17 @@ test("both Pipeline and the advanced sales desk share the business-day helper", 
 
 test("the mobile dock exposes Sales as a primary destination, alongside Pipeline and Clients", () => {
   const chrome = fs.readFileSync("src/components/suite/chrome.tsx", "utf8");
-  assert.match(chrome, /const salesActive = pathname\.startsWith\("\/admin\/workspace\/crm\/sales"\)/);
+  const activeExpression = chrome.match(/const salesActive = ([^\n]+);/);
+  assert.ok(activeExpression, "the dock computes its Sales selection from the current route");
+  for (const [pathname, expected] of [
+    ["/admin/workspace/crm/sales", true],
+    ["/admin/workspace/crm/sales/new", true],
+    ["/admin/workspace/crm/quotes", true],
+    ["/admin/workspace/crm/quotes/example/edit", true],
+    ["/admin/workspace/crm/subscriptions", true],
+    ["/admin/workspace/crm/leads", false],
+    ["/admin/workspace/crm/clients", false],
+    ["/admin/dashboard", false],
+  ]) assert.equal(vm.runInNewContext(activeExpression[1], { pathname }), expected, pathname);
   assert.match(chrome, /href="\/admin\/workspace\/crm\/sales" aria-current={salesActive \? "page" : undefined}/);
 });

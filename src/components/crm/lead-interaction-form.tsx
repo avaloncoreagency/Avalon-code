@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { useFormStatus } from "react-dom";
 import type { Lang } from "@/lib/i18n";
 import { TzOffset } from "@/components/sales/tz-offset";
 import { logInteraction } from "@/app/admin/workspace/crm/lead/actions";
@@ -8,6 +9,15 @@ import s from "@/components/sales/sales.module.css";
 
 const UPLOAD = "/admin/workspace/crm/pipeline/files";
 const MAX_FILE = 5 * 1024 * 1024;
+
+function InteractionSubmit({ uploading, lang }: { uploading: boolean; lang: Lang }) {
+  const { pending } = useFormStatus();
+  return <button className={s.button + " " + s.primary} type="submit" disabled={uploading || pending} aria-busy={uploading || pending}>
+    {uploading ? (lang === "es" ? "Subiendo archivo…" : "Uploading file…")
+      : pending ? (lang === "es" ? "Guardando…" : "Saving…")
+      : (lang === "es" ? "Registrar" : "Log it")}
+  </button>;
+}
 
 /**
  * After-call form keeps the existing server action for notes/tasks.
@@ -22,25 +32,30 @@ export function LeadInteractionForm({ leadId, version, nextAction, lang }: {
   const t = (spanish: string, english: string) => es ? spanish : english;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const uploadInFlight = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     const form = event.currentTarget;
+    if (uploadInFlight.current) { event.preventDefault(); return; }
+    const notesInput = form.elements.namedItem("body") as HTMLTextAreaElement | null;
+    const note = notesInput?.value.trim() ?? "";
+    const followUp = (form.elements.namedItem("next_at") as HTMLInputElement | null)?.value ?? "";
+    if (!note && !followUp) {
+      event.preventDefault();
+      setError(t("Escribe una nota o un próximo contacto. Para un archivo sin nota usa Archivos adjuntos.",
+        "Enter a note or next contact. To upload a file without a note, use Attachments."));
+      notesInput?.focus();
+      return;
+    }
     const input = form.elements.namedItem("attachment");
-    if (!(input instanceof HTMLInputElement) || !input.files?.length) return; // normal server action
+    if (!(input instanceof HTMLInputElement) || !input.files?.length) { setError(""); return; } // normal server action
     event.preventDefault();
-    if (busy) return;
     const file = input.files[0];
     if (!file.size || file.size > MAX_FILE) {
       setError(t("Selecciona un archivo de hasta 5 MB.", "Select a file of up to 5 MB."));
       return;
     }
-    const note = (form.elements.namedItem("body") as HTMLTextAreaElement | null)?.value.trim() ?? "";
-    const followUp = (form.elements.namedItem("next_at") as HTMLInputElement | null)?.value ?? "";
-    if (!note && !followUp) {
-      setError(t("Escribe una nota o un próximo contacto. Para un archivo sin nota usa Archivos adjuntos.",
-        "Enter a note or next contact. To upload a file without a note, use Attachments."));
-      return;
-    }
+    uploadInFlight.current = true;
     setBusy(true);
     setError("");
     const data = new FormData();
@@ -58,12 +73,14 @@ export function LeadInteractionForm({ leadId, version, nextAction, lang }: {
       // action reports a conflict. Clearing this input prevents duplicate
       // uploads and avoids Next server-action binary body-size limits.
       input.value = "";
+      uploadInFlight.current = false;
       setBusy(false);
       form.requestSubmit();
     } catch {
       setError(t("No se pudo conectar. La nota no se ha enviado; comprueba los archivos antes de reintentar.",
         "Network error. The note was not submitted; check Attachments before retrying."));
     } finally {
+      uploadInFlight.current = false;
       setBusy(false);
     }
   }
@@ -107,9 +124,7 @@ export function LeadInteractionForm({ leadId, version, nextAction, lang }: {
         "Maximum 5 MB. The file will appear in Attachments with the note text as its description."
       )}</p>
       <div className={s.actions}>
-        <button className={s.button + " " + s.primary} type="submit" disabled={busy}>
-          {busy ? t("Subiendo archivo…", "Uploading file…") : t("Registrar", "Log it")}
-        </button>
+        <InteractionSubmit uploading={busy} lang={lang} />
       </div>
       {error && <p role="alert" className={s.flash} data-tone="error">{error}</p>}
     </form>

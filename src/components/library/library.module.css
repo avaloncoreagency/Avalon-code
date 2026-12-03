@@ -53,6 +53,9 @@
 .table td code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; word-break: break-all; }
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-height: 420px; max-width: 100%; }
 .preview { display: grid; gap: 10px; }
+.anchor { scroll-margin-top: 92px; }
+.previewError { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.previewError p { margin: 0; }
 .frame { width: 100%; height: min(70vh, 640px); border: 1px solid rgba(124, 140, 255, .3); border-radius: 14px; background: #fff; }
 .frameLoading { height: 240px; display: grid; place-items: center; border-radius: 14px; border: 1px dashed rgba(124, 140, 255, .3); }
 .form { display: grid; gap: 10px; }

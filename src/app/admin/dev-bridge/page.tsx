@@ -1,9 +1,9 @@
 import { OWNER_NAMES } from "@/lib/identity/owners";
 import Link from 'next/link';
-import { Suite } from '@/components/suite/suite';
+import { DevModeFrame } from '../settings/dev-mode/frame';
 import { requireOwner } from '@/lib/auth/session';
 import { snapshot } from '@/lib/dev-bridge/runtime';
-import { collaboration, freshness, type Owner } from '@/lib/dev-bridge/core';
+import { collaboration, freshness, type Owner, type Pull, type Deployment } from '@/lib/dev-bridge/core';
 import { BridgeAutoRefresh } from './bridge-auto-refresh';
 import { SafeProviderLink } from './bridge-provider-link';
 import s from './bridge.module.css';
@@ -16,8 +16,17 @@ export default async function DevBridge() {
   const completeGithub = state.github.status === 'VERIFIED' && !publicOnly;
   const owners: Owner[] = ['miguel', 'samuel'];
   const team = collaboration(state.github.status === 'VERIFIED' ? github ?? null : null);
-  return <Suite active="dev-bridge"><div className={s.bridge}><BridgeAutoRefresh />
-    <header className={s.hero}><small>AVALON / ENGINEERING</small><h1>Dev Bridge <span>2.0</span></h1><p>Contexto compartido. Evidencia verificable. Un siguiente paso seguro.</p><Link href="/admin/dev-bridge">Actualizar lectura ↻</Link> · <Link href="/admin/dev-bridge/ledger">Dev Bridge 3.0 · registro de sesiones, horas y compromisos →</Link><p className={s.muted}>Consulta: {state.at}. Actualización automática cada cinco minutos cuando está visible; caché de 5 minutos (15 si GitHub está en modo público limitado). READY describe un build; la salud de la aplicación sigue UNKNOWN sin una prueba real.</p></header>
+  const pulls = github?.pulls ?? [];
+  const urgentPulls = pulls.filter(p => p.ci === 'FAILED' || p.conflict === true);
+  const otherPulls = pulls.filter(p => p.ci !== 'FAILED' && p.conflict !== true);
+  const deployments = state.vercel.data?.slice(0,20) ?? [];
+  const latestProduction = deployments.find(d => d.environment === 'production');
+  const priorityDeployments = deployments.filter(d => d === latestProduction || d.state === 'ERROR');
+  const otherDeployments = deployments.filter(d => !priorityDeployments.includes(d));
+  const rls = state.supabase.data?.rls ?? [];
+  const rlsDisabled = rls.filter(row => !row.enabled);
+  return <DevModeFrame><div className={s.bridge}><BridgeAutoRefresh />
+    <header className={s.hero}><small>AVALON / ENGINEERING</small><h2>Dev Bridge <span>2.0</span></h2><p>Contexto compartido. Evidencia verificable. Un siguiente paso seguro.</p><p><Link href="/admin/settings/dev-mode/bridges">← Bridges de Dev Mode</Link></p><Link href="/admin/dev-bridge">Actualizar lectura ↻</Link> · <Link href="/admin/dev-bridge/ledger">Dev Bridge 3.0 · registro de sesiones, horas y compromisos →</Link><p className={s.muted}>Consulta: {state.at}. Actualización automática cada cinco minutos cuando está visible; caché de 5 minutos (15 si GitHub está en modo público limitado). READY describe un build; la salud de la aplicación sigue UNKNOWN sin una prueba real.</p></header>
     <section className={s.sources} aria-label="Conexiones">{(['github','vercel','supabase'] as const).map(name => <article className={s.card} key={name}><small>{name.toUpperCase()}</small><h2>{freshness<unknown>(state[name]).status}</h2><p>Última verificación: {state[name].verified_at ?? 'Nunca'}</p><p>{state[name].error ? 'Conexión no verificada: revisa los permisos y secretos del servidor. Los diagnósticos técnicos no se muestran en pantalla.' : 'Metadatos consultados; no equivale a una prueba funcional.'}</p></article>)}</section>
     <section className={s.section} aria-label="Guía de uso de Dev Bridge">
       <h2>Cómo usar Dev Bridge · Miguel Hobaica y Samuel Muñoz</h2>
@@ -85,11 +94,43 @@ export default async function DevBridge() {
         </details>
       </>}
     </section>
+    <details className={s.section}><summary>Contexto detallado de las Issues por propietario</summary>
     <div className={s.workspaces}>{owners.map(owner => <section className={s.card} key={owner}><small>WORKSPACE</small><h2>{OWNER_NAMES[owner]}</h2><p>La asignación proviene de las etiquetas de GitHub; no del autor de un commit.</p>{github?.issues.filter(i=>i.owner===owner && i.state!=='done').map(i => {const pr=github.pulls.find(p=>p.issues.includes(i.number));return <article className={s.task} key={i.id}><h3><SafeProviderLink href={i.url} source="github">#{i.number} · {i.title}</SafeProviderLink></h3><p>{i.module} / {i.state}</p><p>Rama: {pr?.branch ?? 'UNKNOWN'}</p><p>Commit: {pr?.head_sha ?? 'UNKNOWN'}</p><p>PR: {pr ? <SafeProviderLink href={pr.url} source="github">#{pr.number} · CI {pr.ci}</SafeProviderLink> : 'Sin PR vinculado'}</p><p>Siguiente paso reportado: {i.body.match(/^Next action:\s*(.+)$/mi)?.[1] ?? 'Debe registrarse en la Issue.'}</p><p>Último handoff: {i.handoff ? <SafeProviderLink href={i.handoff.url} source="github">{i.handoff.state} · {i.handoff.sha.slice(0,12)} · {i.handoff.at} (reportado)</SafeProviderLink> : 'Sin handoff registrado'}</p>{pr && completeGithub && freshness(state.github).status==='VERIFIED' ? <a className={s.action} href={`/api/dev-bridge/resume?issue=${i.number}&as=${owner==='miguel'?'samuel':'miguel'}`}>Reanudar trabajo de {OWNER_NAMES[owner]} ↓</a> : <p>Paquete bloqueado: faltan evidencias.</p>}</article>})}<p className={s.muted}>El paquete comprueba el SHA remoto. Descargarlo no acepta un handoff, no hace checkout y no modifica permisos.</p></section>)}</div>
+    </details>
     <section className={s.section}><h2>Integración compartida</h2><p>Conflictos, dependencias y checkpoints se revisan en las Issues canónicas.</p><ul>{github?.issues.filter(i=>i.labels.includes('type:integration')||i.labels.includes('type:handoff')).map(i=><li key={i.id}><SafeProviderLink href={i.url} source="github">#{i.number} {i.title}</SafeProviderLink> · {i.state}</li>)}</ul><p>Próximo release: UNKNOWN hasta aprobación de los propietarios.</p></section>
-    <section className={s.section}><h2>GitHub · actividad</h2><div className={s.scroll}><table><thead><tr><th>PR / rama</th><th>CI</th><th>Integración</th><th>Archivos</th></tr></thead><tbody>{github?.pulls.map(p=><tr key={p.number}><td><SafeProviderLink href={p.url} source="github">#{p.number} {p.title}</SafeProviderLink><br/>{p.branch}</td><td>{p.ci}</td><td>{p.conflict===null?'UNKNOWN':p.conflict?'Conflicto confirmado':'Sin conflicto detectado'}<br/>{p.behind} commits detrás de base</td><td><details><summary>{publicOnly ? 'Sin verificar' : `${p.files.length} archivos`}</summary><ul>{p.files.map(f=><li key={f}>{f}</li>)}</ul></details></td></tr>)}</tbody></table></div><details><summary>Commits recientes</summary><ul>{github?.commits.slice(0,20).map(c=><li key={c.sha}><SafeProviderLink href={c.url} source="github">{c.sha.slice(0,12)}</SafeProviderLink> · {c.date} · autor reportado: {c.author}</li>)}</ul></details></section>
-    <section className={s.section}><h2>Vercel · despliegues</h2><p>Alias y promociones: UNKNOWN si el API no aporta evidencia. No se leen variables de entorno ni logs con datos privados.</p><div className={s.scroll}><table><thead><tr><th>Entorno</th><th>Build</th><th>Rama / commit</th><th>Vista</th></tr></thead><tbody>{state.vercel.data?.slice(0,20).map(d=><tr key={d.id}><td>{d.environment}</td><td>{d.state}</td><td>{d.branch}<br/>{d.sha.slice(0,12)}</td><td><SafeProviderLink href={d.url} source="vercel">Abrir despliegue ↗</SafeProviderLink></td></tr>)}</tbody></table></div></section>
-    <section className={s.section}><h2>Supabase · metadatos</h2><p>Referencia: {state.supabase.data?.ref ?? 'UNKNOWN'}</p><p>{state.supabase.data?.status ?? 'Conexión no disponible'}</p><p>Migraciones: {state.supabase.data?.migrations.join(', ') || 'UNKNOWN'}</p><ul>{state.supabase.data?.rls.map(r=><li key={r.table}>{r.table}: RLS {r.enabled?'habilitado':'DESHABILITADO'}</li>)}</ul><p>Funciones: {state.supabase.data?.functions.map(f=>`${f.name}: ${f.status}`).join(', ') || 'Sin evidencia de funciones'}</p><p>No se consultan clientes, usuarios de Auth ni secretos. Cambios de esquema detallados y errores de runtime: UNKNOWN.</p></section>
+    <section className={s.section}><h2>GitHub · actividad</h2>
+      {urgentPulls.length ? <><h3>CI fallido o conflicto confirmado · {urgentPulls.length}</h3><PullTable pulls={urgentPulls} publicOnly={publicOnly} /></>
+        : <p>{completeGithub ? 'Sin CI fallido ni conflicto confirmado en los metadatos disponibles.' : 'No hay incidencias confirmadas en esta lectura. Los checks y conflictos sin verificar siguen UNKNOWN.'}</p>}
+      <details><summary>Otros PRs · {otherPulls.length}</summary><PullTable pulls={otherPulls} publicOnly={publicOnly} /></details>
+      <details><summary>Commits recientes</summary><ul>{github?.commits.slice(0,20).map(c=><li key={c.sha}><SafeProviderLink href={c.url} source="github">{c.sha.slice(0,12)}</SafeProviderLink> · {c.date} · autor reportado: {c.author}</li>)}</ul></details>
+    </section>
+    <section className={s.section}><h2>Vercel · despliegues</h2>
+      <p>Alias y promociones: UNKNOWN si el API no aporta evidencia. No se leen variables de entorno ni logs con datos privados.</p>
+      <p className={s.muted}>Último registro de producción y builds ERROR dentro de los 20 despliegues más recientes. Un build listo no confirma la salud del sitio.</p>
+      {priorityDeployments.length ? <DeploymentTable deployments={priorityDeployments} /> : <p>Sin evidencia de producción o builds ERROR en esta lectura.</p>}
+      <details><summary>Otros despliegues recientes · {otherDeployments.length}</summary><DeploymentTable deployments={otherDeployments} /></details>
+    </section>
+    <section className={s.section}><h2>Supabase · metadatos</h2>
+      <p>Referencia: {state.supabase.data?.ref ?? 'UNKNOWN'}</p><p>{state.supabase.data?.status ?? 'Conexión no disponible'}</p>
+      {rlsDisabled.length ? <p className={s.warning}>RLS deshabilitado en {rlsDisabled.length} tabla(s) de los metadatos consultados: {rlsDisabled.map(r=>r.table).join(', ')}.</p>
+        : <p>{rls.length ? `RLS habilitado en las ${rls.length} tablas de esta lectura. No demuestra cobertura de tablas que no se consultaron.` : 'RLS: UNKNOWN · no hay metadatos suficientes.'}</p>}
+      <details><summary>Migraciones, tablas y funciones consultadas</summary>
+        <p>Migraciones: {state.supabase.data?.migrations.join(', ') || 'UNKNOWN'}</p>
+        <ul>{rls.map(r=><li key={r.table}>{r.table}: RLS {r.enabled?'habilitado':'DESHABILITADO'}</li>)}</ul>
+        <p>Funciones: {state.supabase.data?.functions.map(f=>`${f.name}: ${f.status}`).join(', ') || 'Sin evidencia de funciones'}</p>
+      </details>
+      <p>No se consultan clientes, usuarios de Auth ni secretos. Cambios de esquema detallados y errores de runtime: UNKNOWN.</p>
+    </section>
     <footer className={s.muted}>Memoria persistente: GitHub Issues, commits y docs/dev-bridge. La caché de esta vista se pierde al reiniciar; nunca sustituye el registro canónico.</footer>
-  </div></Suite>;
+  </div></DevModeFrame>;
+}
+
+function PullTable({ pulls, publicOnly }: { pulls: Pull[]; publicOnly: boolean }) {
+  if (!pulls.length) return <p>Sin PRs en este grupo.</p>;
+  return <div className={s.scroll} tabIndex={0} role="region" aria-label="Detalle de PRs"><table><thead><tr><th>PR / rama</th><th>CI</th><th>Integración</th><th>Archivos</th></tr></thead><tbody>{pulls.map(p=><tr key={p.number}><td><SafeProviderLink href={p.url} source="github">#{p.number} {p.title}</SafeProviderLink><br/>{p.branch}</td><td>{p.ci}</td><td>{p.conflict===null?'UNKNOWN':p.conflict?'Conflicto confirmado':'Sin conflicto detectado'}<br/>{publicOnly ? 'Distancia a la base: UNKNOWN' : `${p.behind} commits detrás de base`}</td><td><details><summary>{publicOnly ? 'Sin verificar' : `${p.files.length} archivos`}</summary><ul>{p.files.map(f=><li key={f}>{f}</li>)}</ul></details></td></tr>)}</tbody></table></div>;
+}
+
+function DeploymentTable({ deployments }: { deployments: Deployment[] }) {
+  if (!deployments.length) return <p>Sin despliegues en este grupo.</p>;
+  return <div className={s.scroll} tabIndex={0} role="region" aria-label="Detalle de despliegues"><table><thead><tr><th>Entorno</th><th>Build</th><th>Rama / commit</th><th>Vista</th></tr></thead><tbody>{deployments.map(d=><tr key={d.id}><td>{d.environment}</td><td>{d.state}</td><td>{d.branch}<br/>{d.sha.slice(0,12)}</td><td><SafeProviderLink href={d.url} source="vercel">Abrir despliegue ↗</SafeProviderLink></td></tr>)}</tbody></table></div>;
 }

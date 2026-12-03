@@ -1,3 +1,7 @@
+import { RecoveryRecord } from "@/app/admin/settings/dev-mode/recovery-record";
+import { SourceHandoffPanel } from "@/app/admin/settings/dev-mode/source-handoff-panel";
+import { directoryDisplayName } from "@/lib/identity/owners";
+import { SourceReference } from "@/app/admin/settings/dev-mode/source-reference";
 import { loadOwnerDirectory } from "@/lib/identity/directory";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +16,7 @@ import { CATEGORY_LABEL, type Category } from "@/lib/project-bridge/policy";
 import { SERVICES, isService } from "@/lib/os/client-hud";
 import { bridgeMessages, STATE_LABEL } from "@/lib/project-bridge/messages";
 import { vercelConfig } from "@/lib/project-bridge/vercel";
-import { approvePublication, assignClient, deployVersion, refreshDeployment, restoreVersion } from "../actions";
+import { approvePublication, assignClient, deployVersion, refreshDeployment, restoreVersion, recordSourceReview } from "../actions";
 import s from "@/components/library/library.module.css";
 
 export const dynamic = "force-dynamic";
@@ -38,9 +42,14 @@ export default async function LibraryProject({ params, searchParams }: { params:
     supabase.from("os_project_publish_approvals").select("version_id,expires_at,used_at").eq("project_id", id).is("used_at", null),
   ]);
   const vs = (versions.data ?? []) as Version[];
-  const selected = vs.find(v => v.id === param(sp, "version")) ?? vs[0];
+  const requestedVersion = param(sp, "version");
+  const selected = requestedVersion ? vs.find(v => v.id === requestedVersion) : vs[0];
+  // Never silently substitute another version when an agent follows a pinned source link.
+  if (requestedVersion && !selected) notFound();
+  const review = selected ? await supabase.from("os_source_reviews").select("reviewed_at,reviewed_by,evidence").eq("project_id",id).eq("version_id",selected.id).maybeSingle() : null;
+  const flags = { ok: param(sp,"ok"), error: param(sp,"error") };
   const files = selected ? await supabase.from("os_project_files").select("path,size,sha256,mime").eq("version_id", selected.id).order("path").limit(2000) : null;
-  const who = (uid: string | null) => ((owners.data ?? []) as { user_id: string; email: string }[]).find(o => o.user_id === uid)?.email ?? "—";
+  const who = (uid: string | null) => directoryDisplayName(owners.data ?? [],uid);
   const label = (st: string) => (STATE_LABEL[st] ? STATE_LABEL[st][l === "es" ? 0 : 1] : st);
   const vercelReady = !!vercelConfig();
   const approved = new Set(((approvals.data ?? []) as { version_id: string; expires_at: string }[]).filter(a => a.expires_at > new Date().toISOString()).map(a => a.version_id));
@@ -52,17 +61,44 @@ export default async function LibraryProject({ params, searchParams }: { params:
       <PageHeader eyebrow={`${CATEGORY_LABEL[p.module]?.[l] ?? p.module} · Project Bridge`} title={p.name}
         crumbs={[{ href: isService(p.module) ? `/admin/workspace/${SERVICES[p.module].slug}` : "/admin/dashboard", label: isService(p.module) ? SERVICES[p.module].name : pick(lang,"Mis productos","My products") }]}
         description={selected ? `v${selected.number} · ${selected.framework} · ${selected.file_count} ${pick(lang, "archivos", "files")}` : pick(lang, "Sin versiones importadas todavía.", "No imported versions yet.")} />
-      <Flash lang={lang} ok={param(sp, "ok")} error={param(sp, "error")} />
+      {flags.ok === "recovery_recorded" ? <p role="status">{pick(lang,"Evidencia de recuperación guardada.","Recovery evidence saved.")}</p> :
+        flags.error === "recovery_invalid" ? <p role="alert">{pick(lang,"No se guardó la evidencia. Revisa los datos y si existe un registro previo.","Evidence was not saved. Check the details and any existing record.")}</p> :
+        flags.ok === "source_ref_saved" ? <p role="status">{pick(lang,"Referencia guardada.","Reference saved.")}</p> :
+        flags.error === "source_ref_invalid" ? <p role="alert">{pick(lang,"No se pudo vincular el repositorio. Revisa los datos.","Could not link the repository. Check the details.")}</p> :
+        flags.ok === "source_reviewed" ? <p role="status">{pick(lang,"Revisión de fuente guardada.","Source review saved.")}</p> :
+        flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
+        <Flash lang={lang} ok={flags.ok} error={flags.error} />}
+      <section className={s.panel} aria-labelledby="pv"><h2 id="pv" className={s.anchor} tabIndex={-1}>{pick(lang, "Vista previa", "Preview")}</h2>
+        {versions.error ? <p role="alert">{pick(lang, "No se pudieron cargar las versiones del proyecto.", "Project versions could not be loaded.")}</p> :
+          files?.error ? <p role="alert">{pick(lang, "No se pudo cargar la lista de archivos.", "The file list could not be loaded.")}</p> :
+          selected ? <PreviewFrame key={selected.id} projectId={id} versionId={selected.id} pages={pages} entry={selected.entry_path} lang={l} /> :
+          <p className={s.muted}>{pick(lang, "Importa una versión para ver este sitio aquí.", "Import a version to view this site here.")}{" "}
+            <a href="#nv">{pick(lang, "Importar ZIP", "Import ZIP")}</a></p>}
+      </section>
+      <SourceReference db={supabase} lang={lang} projectId={id}/>
+      <SourceHandoffPanel db={supabase} lang={l} project={p} version={selected ?? null} versionUnavailable={!!versions.error}
+        review={{state:versions.error?"unavailable":!selected?"no_version":review?.error?"unavailable":review?.data?"recorded":"pending",recorded_at:review?.data?.reviewed_at ?? null}}/>
+      {selected && <RecoveryRecord db={supabase} lang={lang} project={id} version={selected.id}/>}
+      {selected && <section className={s.panel} aria-labelledby="source-review">
+        <h2 id="source-review">{pick(lang,"Código fuente","Source code")} · v{selected.number}</h2>
+        <p><code>{id}</code> · <code>{selected.id}</code></p>
+        {review?.error ? <p>{pick(lang,"Estado de revisión no disponible.","Review status unavailable.")}</p> : review?.data ?
+          <p>{pick(lang,"Revisión registrada","Review recorded")} · {review.data.reviewed_at} — {review.data.evidence}</p> :
+          <form className={s.form} action={recordSourceReview}>
+            <input type="hidden" name="project_id" value={id}/><input type="hidden" name="version_id" value={selected.id}/>
+            <label>{pick(lang,"Evidencia de compilación, pruebas y recuperación","Build, test and recovery evidence")}
+              <textarea name="evidence" minLength={12} maxLength={2000} required/></label>
+            <label><input type="checkbox" name="confirmed" value="yes" required/> {pick(lang,"Revisé el código editable, su documentación y los recursos autorizados.","I reviewed the editable source, documentation and authorized assets.")}</label>
+            <button className={s.ghost}>{pick(lang,"Verificar archivos y registrar revisión","Verify files and record review")}</button>
+          </form>}
+      </section>}
       <div className={s.wrap}>
         <div className={s.two}>
-          <section className={s.panel} aria-labelledby="pv"><h2 id="pv">{pick(lang, "Vista previa", "Preview")}</h2>
-            {selected ? <PreviewFrame projectId={id} versionId={selected.id} pages={pages} entry={selected.entry_path} lang={l} /> : <p className={s.muted}>—</p>}
-          </section>
-          <div className={s.wrap}>
             <section className={s.panel} aria-labelledby="pub"><h2 id="pub">{pick(lang, "Publicación (Vercel, sin GitHub)", "Publishing (Vercel, no GitHub)")}</h2>
               {!vercelReady && <p className={s.muted}>{pick(lang, "Vercel no está conectado para Avalon: falta AVALON_VERCEL_DEPLOY_TOKEN en el servidor. Ver docs/project-bridge/PROJECT_BRIDGE.md.", "Vercel is not connected: AVALON_VERCEL_DEPLOY_TOKEN is missing on the server.")}</p>}
               {selected && selected.deployable !== "static" && <p className={s.muted}>{pick(lang, "Este proyecto necesita compilación (Next.js/React). La publicación queda bloqueada hasta disponer de un entorno de compilación aislado.", "This project needs a build. Publishing is blocked until an isolated build environment exists.")}</p>}
-              {selected && selected.deployable === "static" && <>
+              {selected?.deployable === "static" && !review?.data && <p>{pick(lang,"La publicación requiere revisión de esta versión.","Publishing requires review of this version.")}</p>}
+              {selected?.deployable === "static" && review?.data && <>
                 <form action={deployVersion} className={s.form}>
                   <input type="hidden" name="project_id" value={id} /><input type="hidden" name="version_id" value={selected.id} /><input type="hidden" name="target" value="preview" />
                   <button className={s.primary} disabled={!vercelReady}>{pick(lang, `Crear Preview de v${selected.number}`, `Create Preview of v${selected.number}`)}</button>
@@ -85,6 +121,7 @@ export default async function LibraryProject({ params, searchParams }: { params:
                 {d.deployment_id && !["ready", "error", "canceled"].includes(d.state) && <form action={refreshDeployment} className={s.inline}><input type="hidden" name="project_id" value={id} /><input type="hidden" name="deployment_row" value={d.id} /><button className={s.ghost}>{pick(lang, "Consultar estado real", "Check real status")}</button></form>}
               </li>)}</ul>
             </section>
+          <div className={s.wrap}>
             <section className={s.panel} aria-labelledby="cl"><h2 id="cl">{pick(lang, "Cliente", "Client")}</h2>
               <form action={assignClient} className={s.form}>
                 <input type="hidden" name="project_id" value={id} />
@@ -96,7 +133,7 @@ export default async function LibraryProject({ params, searchParams }: { params:
                 {p.client_id && <Link href={`/admin/workspace/crm/clients/${p.client_id}`}>{pick(lang, "Abrir Cliente 360°", "Open Client 360°")}</Link>}
               </form>
             </section>
-            <section className={s.panel} aria-labelledby="nv"><h2 id="nv">{pick(lang, "Nueva versión", "New version")}</h2>
+            <section className={s.panel} aria-labelledby="nv"><h2 id="nv" className={s.anchor} tabIndex={-1}>{pick(lang, "Nueva versión", "New version")}</h2>
               <Importer lang={l} projectId={id} defaultCategory={p.module} messages={bridgeMessages(l)} />
             </section>
           </div>

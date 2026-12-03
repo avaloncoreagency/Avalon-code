@@ -11,3 +11,7 @@ Read and follow `AGENTS.md` and `docs/dev-bridge/COOPERATION.md` before modifyin
 **When Higgsfield is requested:** Generating media is not installing it. For Avalon UI changes, integrate authorized real assets/code in a reviewable Next.js PR and verify rendered desktop/mobile Preview. For client websites/ecommerce/CRMs, use the signed creative-delivery process in draft PR #87 **only after** isolated staging Auth, SQL security review and agent keys are explicitly configured. A `reference_only` record is not an imported website, video or commercial delivery.
 
 Do not paste credentials, secret environment values, customer contacts or private files into this public repository, public Issues, or prompts. Never imply one AI session can read the other's private chat. GitHub committed evidence is the shared bridge.
+
+## SOURCE-OWNERSHIP-001
+
+Before final technical delivery, record recoverable editable source against the canonical product and exact version, with build, test and private recovery evidence. Apply the source ownership and acquisition procedures in [Developer Mode](/docs/dev-mode/EVOLUTION.md).

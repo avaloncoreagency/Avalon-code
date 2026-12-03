@@ -188,9 +188,20 @@
 .workBody { padding: 18px 20px 22px; } .workBody h3 { margin: 8px 0 6px; font-size: 18px; } .workBody p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.55; }
 
 /* Contact */
-.contact { position: relative; border-radius: 36px; overflow: hidden; padding: clamp(24px, 5vw, 64px); box-shadow: var(--shadow); background: linear-gradient(150deg, rgba(41, 121, 255, .14), rgba(120, 71, 255, .1) 45%, rgba(10, 16, 36, .9)); border: 1px solid var(--edge); }
+.contact { position: relative; border-radius: 36px; overflow: hidden; padding: clamp(24px, 5vw, 64px); padding-block-start: clamp(64px, 9vw, 126px); box-shadow: var(--shadow); background: #060b1d; border: 1px solid var(--edge); }
 .contactBg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .75; }
 .contactGrid { position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
+.contactArt { position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none; background: #060b1d; }
+.contactArt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(95deg, #060b1de8 8%, #060b1d9e 55%, #060b1d61 100%); }
+.contactArt .contactBg { opacity: 1; object-position: 70% center; }
+.contactArt .contactMotion { z-index: 0; opacity: 1; mask-image: none; }
+.contactMotion video { object-position: 76% center; }
+@media (max-width: 760px) {
+  .contact { padding-block-start: 40px; }
+  .contactArt { max-height: 590px; }
+  .contactArt::after { background: linear-gradient(180deg, #060b1de0 0%, #060b1d70 52%, #060b1d 100%); }
+  .contactArt .contactBg { object-position: center 82%; }
+}
 .points { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
 .points li { display: flex; gap: 10px; align-items: center; color: var(--ink-2); } .points svg { color: var(--blue); }
 .formCard { border-radius: 26px; padding: clamp(18px, 3vw, 30px); background: rgba(8, 12, 30, .78); border: 1px solid var(--edge); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 30px 70px -40px rgba(38, 48, 140, .5); }
@@ -474,7 +485,6 @@
 .workArt, .media { position: relative; }
 .workArt::after, .media::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(5, 6, 16, .55) 100%); }
-.contactBg { opacity: .42 !important; mix-blend-mode: normal; filter: none; }
 
 
 /* Avalon Ultimate · Higgsfield four-act cinematic narrative.

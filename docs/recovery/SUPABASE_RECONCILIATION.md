@@ -115,3 +115,36 @@ Ninguna borra ni reescribe filas existentes. La única que redefine una función
 7. **Historial.** Solo después de confirmar la equivalencia estructural, y con aprobación expresa, registrar las equivalencias de versión con `supabase migration repair --status applied <versión>` para las filas 12–21. No se hace para «hacer desaparecer» errores: la huella es la evidencia.
 
 **Qué está prohibido:** `supabase db push` a ciegas, borrar tablas, reiniciar la base o modificar RLS sin pasar por este procedimiento.
+
+## Operation Final Ascension · 30 de noviembre de 2026
+
+Base de producción comprobada en GitHub y Vercel: `894d73bc72fdc65a0af922a9b8c398680e889dfe`. Candidato único: [#371](https://github.com/avaloncoreagency/Avalon-code/pull/371). El [merge de recuperación #376](https://github.com/avaloncoreagency/Avalon-code/pull/376) quedó en `d4af8cfeaf0734d085ee38d84051e80bac59c789` y no añade SQL.
+
+**Ledger productivo verificado en solo lectura:** 73 filas. La última es `20261125134411 welcome_package_documents`, cuya fecha difiere de la del archivo en Git. Las tablas de solicitudes de eliminación de cotizaciones, suscripciones, catálogo de Dev Mode y evidencia de recuperación no existían en producción al consultar. El bucket `avalon-projects` es privado. Las tablas ordinarias de `public` tenían RLS habilitado. Esta consulta no certifica que todos los grants y dependencias históricas sean equivalentes.
+
+| Orden | Archivo candidato | Control antes de pasar al siguiente |
+| --- | --- | --- |
+| 1 | `20261125150000_staff_seller_pipeline.sql` | Verificar tablas Staff, MFA y acceso a leads de un vendedor sintético |
+| 2 | `20261125221252_commercial_authority.sql` | Verificar estados de aprobación y denegación a vendedor ajeno |
+| 3 | `20261126100000_convergence_contracts_catalog_subscriptions.sql` | Verificar referencias de catálogo, contrato, suscripciones y outbox |
+| 4 | `20261126121700_quote_deletion_totals_finite.sql` | Validar importes finitos en solicitudes de eliminación |
+| 5 | `20261126122200_quote_summary_active_rows.sql` | Contrastar conteos con las cotizaciones activas y archivadas |
+| 6 | `20261129200642_dev_evolution.sql` | Verificar catálogo, RLS y puertas de publicación por versión |
+| 7 | `20261129202645_dev_evolution_continuity.sql` | Verificar MFA de emisión, ámbito, caducidad, revocación, trazabilidad y restauración |
+| 8 | `20261130131015_restore_version_owner_execute.sql` | Comprobar `SECURITY INVOKER`, `authenticated: EXECUTE`, `anon: sin EXECUTE`. Validar restauración sintética de los dos owners |
+
+**Deriva comprobada:** producción concede `EXECUTE` a `anon` sobre `os_project_restore_version(uuid,text)`. La implementación sigue siendo `SECURITY INVOKER` y exige owner. El candidato retira los grants de `PUBLIC` y `anon` y comprueba que el permiso legítimo ya existe. Se probó la deriva y su remediación en una base sintética. La migración no sustituye el cuerpo ni toca datos. Sigue pendiente confirmar la huella equivalente de todo el esquema en una restauración productiva aislada.
+
+**Preview:** el conector de Supabase respondió a metadata de Edge Functions, pero la lectura SQL del ledger de la rama `wacjyguwdldknqpfddiq` falló por conexión. El resultado no permite certificar hoy sus 80 filas ni confirmar presencia automática del último SQL. La cadena limpia de CI es evidencia separada. `staff-invite` reporta v3 activa en Preview y v2 activa en producción, ambas con JWT verificado. El envío y el callback reales necesitan un destinatario aprobado y verificación de entrega.
+
+### Secuencia de release basada en evidencia
+
+1. Registrar el SHA de producción, el despliegue anterior y el ledger privado. Identificar un respaldo de DB, Auth y Storage con su fecha y retención. El conector de proyecto aporta estado, pero no certifica plan, historial de backups ni restauraciones.
+2. Restaurar ese respaldo en el destino aislado autorizado. Usar `schema-fingerprint-v2.sql` y comprobar en orden dependencias, roles, ledger y metadatos de Storage. Registrar equivalencias de migraciones por definición y por pruebas de comportamiento. Mantener separada cualquier discrepancia de fecha.
+3. Ensayar solo las migraciones verdaderamente pendientes en orden con `ON_ERROR_STOP`, según la tabla. Validar efectos por lote con transacciones compatibles y sin ejecutar dos veces migraciones equivalentes. Revisar avisos de Supabase y permisos efectivos. El SQL del candidato no debe tratarse como un inventario histórico apto para `db push` sobre producción.
+4. Obtener aceptación de Miguel y Samuel en el SHA exacto, incluidas pruebas aplicables del [piloto manual #346](https://github.com/avaloncoreagency/Avalon-code/pull/346), respaldo restituido y aprobación legal o económica cuando corresponda. El GO de ambos habilita el procedimiento de publicación. Un merge a `main` puede iniciar el build de producción.
+5. Conservar el deployment anterior para rollback y registrar un punto de corte de escrituras. Ante fallo, recuperar primero la aplicación anterior y preservar las transacciones nuevas. Si el esquema exige una reversión, ensayarla sobre la restauración aislada y aplicar correcciones hacia delante cuando preserven los registros. Evitar restaurar una instantánea antigua encima de datos vivos.
+
+### Chyno
+
+Un handoff previo registró que preservó el ZIP y preparó un derivado privado de 362 archivos. La ubicación privada y el SHA de ambos artefactos no están accesibles desde el entorno de esta revisión. En el checkout, adjuntos y Drive conectado no apareció el archivo. La versión, la compilación y la importación siguen pendientes. Un propietario puede adjuntar el derivado autorizado y el SHA original por el canal privado donde se guardaron, verificando el UUID del producto existente antes de importar.
