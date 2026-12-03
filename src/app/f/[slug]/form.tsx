@@ -7,7 +7,7 @@ import { HumanVerification } from "@/components/auth/human-verification";
 import styles from "../funnel.module.css";
 
 const FEEDBACK: Record<Exclude<FunnelSubmitState["status"], "idle" | "ok">, string> = {
-  human: "Antes de enviar, pulsa «Verificar que soy humano». Tus datos siguen aquí.",
+  human: "Completa la verificación de Cloudflare antes de enviar. Tus datos siguen aquí.",
   invalid: "Revisa los datos, acepta el aviso de privacidad y añade un mensaje de al menos 10 caracteres.",
   throttled: "Recibimos varias solicitudes recientemente. Inténtalo más tarde.",
   unavailable: "No pudimos guardar tu solicitud. No se ha confirmado ningún registro; inténtalo más tarde.",
