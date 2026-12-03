@@ -38,9 +38,11 @@ Supabase no genera códigos de respaldo para TOTP, así que la recuperación se 
 - **Pendiente:** la prueba real de cada dueño con su teléfono (fases 1 y 2).
 
 
-## OMEGA: paridad Data API/RPC (candidato, no aplicado remotamente)
+## OMEGA: paridad Data API/RPC (aplicada; verificada estructuralmente 2026-12-02)
 
-La migración `20261125005906_enforce_enrolled_mfa_data_access.sql` conserva MFA opt-in y aplica el factor verificado a los helpers `crm_private.is_owner`, `os_private.is_owner`, `crm_private.staff_active` y a la proyección definer `staff_my_leads`. Sin factor verificado no cambia el acceso; con factor verificado exige AAL2. La membresía y la activación siguen siendo obligatorias. El único broker definer nuevo devuelve un booleano de la propia identidad `auth.uid()`, sin argumento de usuario; no expone `auth.mfa_factors`, usa search_path vacío y revoca PUBLIC/anon.
+La migración local `20261125005906_enforce_enrolled_mfa_data_access.sql` figura aplicada en producción bajo la versión de ledger `20261125042305_enforce_enrolled_mfa_data_access` (verificar equivalencia de números antes de nuevas migraciones). La inspección de `pg_get_functiondef` en producción confirma que `crm_private.enrolled_mfa_satisfied()` consulta `auth.mfa_factors` y exige JWT AAL2 cuando existe un factor verificado; `crm_private.is_owner()`, `os_private.is_owner()`, `crm_private.staff_active()` y `public.staff_my_leads()` incorporan esa protección. **MFA sigue siendo opt-in** para cuentas sin factor inscrito; completar inscripción y aceptación alojada es una decisión y una prueba separadas.
+
+En el archivo de revisión original, el diseño de la migración conserva MFA opt-in y aplica el factor verificado a los helpers `crm_private.is_owner`, `os_private.is_owner`, `crm_private.staff_active` y a la proyección definer `staff_my_leads`. Sin factor verificado no cambia el acceso; con factor verificado exige AAL2. La membresía y la activación siguen siendo obligatorias. El único broker definer nuevo devuelve un booleano de la propia identidad `auth.uid()`, sin argumento de usuario; no expone `auth.mfa_factors`, usa search_path vacío y revoca PUBLIC/anon.
 
 La lectura de la propia membresía y el propio grant de acceso permanece disponible para resolver login/MFA; no expone leads, mensajes ni finanzas. Las rutas Auth de recuperación y desafío no se modifican. La Edge Function de invitaciones conserva su comprobación de factores verificados y token validado por Auth.
 

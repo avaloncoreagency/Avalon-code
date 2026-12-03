@@ -16,28 +16,13 @@ Estado: `IMPLEMENTED_IN_BRANCH`. **Nada está activo en producción** hasta comp
 
 Sin las claves de Turnstile, el formulario funciona como hoy (estado `disabled`, documentado). Con configuración parcial, falla cerrado y responde «no disponible»; nunca deja pasar.
 
-## Activación (requiere autorización de los propietarios)
+## Activación: procedimiento de dos fases (solo revisión)
 
-1. Configurar en Vercel `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` y `TURNSTILE_EXPECTED_HOSTNAME`. Son las mismas que usa el login, si ya existen. Probar primero en Preview.
-2. Generar un token aleatorio de al menos 32 caracteres **fuera del repositorio**. Guardarlo en Vercel como `AVALON_INTAKE_TOKEN`: solo en el servidor, nunca `NEXT_PUBLIC_`. Desplegar.
-   Mientras el SQL no esté aplicado, la app llamará a los envoltorios, que aún no existen. Por eso los pasos 2 y 3 van juntos: primero el SQL y el hash en la ventana autorizada, y luego la variable.
-3. Con respaldo verificado:
-   - aplicar `docs/sql/public-intake-role-review.sql`;
-   - insertar `sha256(AVALON_INTAKE_TOKEN)` en `crm_private.intake_tokens`;
-   - definir la variable y volver a desplegar.
-4. Comprobar:
-   - un `POST /rest/v1/rpc/crm_public_inquiry` con la clave anónima devuelve `permission denied`;
-   - `crm_public_intake` sin token o con un token incorrecto devuelve `unavailable`;
-   - el formulario real sigue guardando.
+**No ejecutar el procedimiento de un solo paso.** Las RPC originales siguen ejecutables por `anon` y en Vercel no consta la configuración Turnstile ni `AVALON_INTAKE_TOKEN` de producción. Primero instalar wrappers sin revocación, después probar token y Siteverify en Preview, y únicamente después del GO humano revocar RPC antiguas.
 
-**Por qué no se usa JWT:** no puede verificarse, sin manejar el secreto JWT privado del proyecto, que Supabase acepte tokens HS256 firmados con un secreto antiguo. Los proyectos con claves de firma asimétricas los rechazan. Este diseño no depende de eso.
+Fuente de verdad: `docs/security/PUBLIC_INTAKE_STAGED_RUNBOOK_20261202.md` y dos scripts SQL de revisión: `docs/sql/public-intake-prepare-review.sql` y `docs/sql/public-intake-enforce-review.sql`.
 
-**Rotación del token:**
-1. Insertar el hash del nuevo token.
-2. Cambiar la variable y desplegar.
-3. Marcar `revoked_at` en el token anterior.
-
-**Rollback:** ejecutar el bloque *Rollback* del SQL y borrar `AVALON_INTAKE_TOKEN`.
+**Rollback:** no restaurar automáticamente privilegios `anon` sobre las RPC originales. Conservar datos y borradores, comprobar compatibilidad del despliegue anterior y acordar el procedimiento con los propietarios.
 
 ## Pruebas
 

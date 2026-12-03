@@ -51,7 +51,7 @@ export async function requestQuote(prev: QuoteState, form: FormData): Promise<Qu
   };
   try {
     // Token-gated wrapper when AVALON_INTAKE_TOKEN is configured (P0.2); otherwise the current direct RPC.
-    const supabase = await createClient();
+    const supabase = await createClient({ anonymous: true });
     const call = intakeCall("inquiry", request);
     const { data, error } = await supabase.rpc(call.fn, call.args);
     if (error) return fail("unavailable");

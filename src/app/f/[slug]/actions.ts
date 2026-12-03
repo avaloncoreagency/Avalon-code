@@ -60,7 +60,7 @@ export async function submitFunnel(previous: FunnelSubmitState, form: FormData):
   if (human === "invalid") return fail("human");
   if (human === "unavailable") return fail("unavailable");
   try {
-    const supabase = await createClient();
+    const supabase = await createClient({ anonymous: true });
     const call = intakeCall("funnel", request);
     const { data, error } = await supabase.rpc(call.fn, call.args);
     if (error) return fail("unavailable");
