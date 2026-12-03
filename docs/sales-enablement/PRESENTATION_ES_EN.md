@@ -1,6 +1,6 @@
 # Avalon — Presentación comercial / Sales Presentation (bilingual)
 
-**ID:** AVL-SALES-TEAM-001 C3 · **Version:** 1.0-draft · **Format:** 10-slide talk track / guion de diez diapositivas, **no PPTX producido** · **Audience:** seller internal training; client-facing only after approval · **Estado:** REVIEW ONLY.
+**ID:** AVL-SALES-TEAM-001 C3 · **Version:** 1.1-draft · **Reviewed:** 2026-12-03 · **Format:** 10-slide talk track plus two editable training PPTX files delivered separately / guion de diez diapositivas y dos PPTX de capacitación entregados por separado · **Audience:** seller internal training; client-facing only after approval · **Estado:** REVIEW ONLY.
 
 **Visual direction proposed:** white/warm-neutral background, Avalon verified official logo **only after owner supplies or approves it**; generous whitespace, accessible dark typography, restrained accent. No stock client logos, invented testimonial screenshots or numerical performance claims. Do not claim generated visuals represent real projects.
 
@@ -66,6 +66,9 @@
 - [ ] Identidad visual y logo oficial confirmados por propietarios.
 - [ ] Producto y prestaciones aprobados por Product Studio.
 - [ ] Revisión Legal + owners para uso público.
-- [ ] Deck editable final (.pptx/Slides) creado y validado visualmente — **NOT_RUN / NO ENTREGADO**.
+- [x] Dos PPTX editables de capacitación (ES/EN, diez diapositivas cada uno) creados y revisados visualmente, según [checkpoint de entrega](https://github.com/avaloncoreagency/Avalon-code/issues/304#issuecomment-7392555547).
+- [ ] Logo oficial, branding y aprobación externa; publicación/distribución en Agent Portal — PENDIENTE.
 
-**El guion de presentación es material de entrenamiento, no una venta ni un archivo de slides publicado.**
+**Trazabilidad / Traceability:** los archivos `Avalon_Presentacion_Comercial_ES_V1_1.pptx` y `Avalon_Presentacion_Comercial_EN_V1_1.pptx` se entregaron al propietario fuera del repositorio el 03-dic. SHA256 ES `b163040a75a8bdbde0f8a8c3760cc484774a6a4f077f459bf9a2b4b295032ac6`; EN `f33479df132eaa3b7215cfa44c7fad87e83e4054f08143f76b5e92f0b497b523`. No afirmar que los binarios están en GitHub o el portal. The editable decks remain internal drafts with provisional branding, not approved external sales collateral.
+
+**El guion y los PPTX son materiales de capacitación, no una oferta autorizada ni una presentación publicada.**

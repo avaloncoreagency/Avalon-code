@@ -1,8 +1,8 @@
 {
   "manifest_id": "AVL-SALES-TEAM-001",
   "schema_version": "1.0",
-  "package_version": "1.0-draft",
-  "as_of": "2026-11-24",
+  "package_version": "1.1-draft",
+  "as_of": "2026-12-03",
   "package_state": "DOCUMENTED_REVIEW_PENDING",
   "portal_integration_state": "NOT_RUN",
   "distribution_policy": "Use only pre-existing approved Agent Portal; no new backend or email distribution",
@@ -12,7 +12,7 @@
   "source_repo": "avaloncoreagency/Avalon-code",
   "documents": [
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -25,7 +25,7 @@
       "audience": "all sellers; trainers; owners"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -37,7 +37,7 @@
       "audience": "Spanish-speaking sellers; trainers"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -62,7 +62,7 @@
       "audience": "sellers; supervisors"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -88,7 +88,7 @@
       "audience": "roofing and fencing sellers"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -114,7 +114,7 @@
       "audience": "sellers; supervisors; Finance"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -127,7 +127,7 @@
       "audience": "sellers; trainers; owners"
     },
     {
-      "version": "1.0-draft",
+      "version": "1.1-draft",
       "approval_status": "REVIEW_PENDING",
       "access_requirement": "Authenticated staff session and verified authorized grant in existing Agent Portal; not implemented/verified by this package",
       "external_sales_allowed": false,
@@ -138,6 +138,71 @@
         "en-US"
       ],
       "audience": "onboarding owners; trainers; future sellers"
+    },
+    {
+      "version": "1.0-draft",
+      "approval_status": "REVIEW_PENDING",
+      "access_requirement": "Authenticated staff session and appropriate verified grant in existing Agent Portal; document access does not grant CRM actions or external outreach",
+      "external_sales_allowed": false,
+      "document_id": "AG-SAL-10",
+      "source_path": "docs/sales-enablement/AGENT_PORTAL_GUIDE_ES_EN.md",
+      "language": [
+        "es-ES",
+        "en-US"
+      ],
+      "audience": "authorized sellers; trainers; staff custodian"
+    },
+    {
+      "version": "1.0-draft",
+      "approval_status": "REVIEW_PENDING",
+      "access_requirement": "Authenticated staff session and appropriate verified grant in existing Agent Portal; document access does not grant CRM actions or external outreach",
+      "external_sales_allowed": false,
+      "document_id": "AG-SAL-11",
+      "source_path": "docs/sales-enablement/SECTOR_KIT_LOCAL_ES_EN.md",
+      "language": [
+        "es-ES",
+        "en-US"
+      ],
+      "audience": "authorized sellers; trainers"
+    },
+    {
+      "version": "1.1-draft",
+      "approval_status": "REVIEW_PENDING",
+      "access_requirement": "Authenticated staff session and appropriate verified grant in existing Agent Portal; document access does not grant CRM actions or external outreach",
+      "external_sales_allowed": false,
+      "document_id": "AG-SAL-12",
+      "source_path": "docs/sales-enablement/COMMERCIAL_JOURNEY_ES_EN.md",
+      "language": [
+        "es-ES",
+        "en-US"
+      ],
+      "audience": "authorized sellers; supervisors; QA; staff custodian"
+    },
+    {
+      "version": "1.1-draft",
+      "approval_status": "REVIEW_PENDING",
+      "access_requirement": "Authenticated staff session and appropriate verified grant in existing Agent Portal; document access does not grant CRM actions or external outreach",
+      "external_sales_allowed": false,
+      "document_id": "AG-SAL-13",
+      "source_path": "docs/sales-enablement/FIRST_TEN_CLIENTS_ES_EN.md",
+      "language": [
+        "es-ES",
+        "en-US"
+      ],
+      "audience": "owners; sellers; Finance; supervisors"
+    },
+    {
+      "version": "1.1-draft",
+      "approval_status": "REVIEW_PENDING",
+      "access_requirement": "Authenticated staff session and appropriate verified grant in existing Agent Portal; document access does not grant CRM actions or external outreach",
+      "external_sales_allowed": false,
+      "document_id": "AG-SAL-14",
+      "source_path": "docs/sales-enablement/RETENTION_ES_EN.md",
+      "language": [
+        "es-ES",
+        "en-US"
+      ],
+      "audience": "account owners; sellers; Client Operations; Finance"
     }
   ]
 }

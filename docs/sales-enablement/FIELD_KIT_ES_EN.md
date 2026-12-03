@@ -1,6 +1,6 @@
 # Avalon — Kit de campo para vendedores / Seller Field Kit
 
-**ID:** AVL-SALES-TEAM-001 C3 · **Versión:** 1.0-draft · **Audiencia:** vendedores, formadores, owners · **Estado:** DOCUMENTACIÓN LISTA PARA REVISIÓN; NO AUTORIZA VENTA.  
+**ID:** AVL-SALES-TEAM-001 C3 · **Versión:** 1.1-draft · **Revisión:** 2026-12-03 · **Audiencia:** vendedores, formadores, owners · **Estado:** DOCUMENTACIÓN LISTA PARA REVISIÓN; NO AUTORIZA VENTA.  
 **Regla común / Core rule:** si el SKU está NOT SELLABLE, se puede estudiar la necesidad; no se presenta un precio, fecha ni contrato. This kit is training material, not authority to reach out or sell.
 
 ## A. Guía rápida de servicios / Quick service guide
@@ -86,7 +86,11 @@
 **Secuencia hipotética:** contacto individual permitido día 0 → día hábil 3 → día hábil 10 último. Solo si Legal/owner lo autorizan. Registrar consentimiento, canal, fecha y resultado. Respuesta positiva: acordar próxima interacción y fecha; negativa: terminar. **STOP/opt-out prevalece**. No configurar mensajes automáticos ni reactivar antiguos leads sin nueva revisión de permisos. / Proposed manual sequence only; never automatic or a substitute for permission.
 
 ## I. Guía de registro CRM / CRM recording guide
-**Usar únicamente la interfaz privada a la que el vendedor tenga acceso otorgado.** La implementación futura de Agent Portal está en PR #349 DRAFT; esto NO certifica sus campos, menú ni permisos. Instrucciones de *evento*, no de clics imaginados:
+**Usar únicamente la interfaz privada a la que el vendedor tenga acceso otorgado.** Estado al 03-dic-2026: PR #349 y #371 fusionados en GitHub; #364 permanece abierto. El [manual del Agent Portal](AGENT_PORTAL_GUIDE_ES_EN.md) describe un candidato; el [recorrido comercial](COMMERCIAL_JOURNEY_ES_EN.md) aclara los grants individuales y los límites. **Fusionado no equivale a producción aceptada, permiso concedido o GO comercial.** Ante falta de permiso o acceso, detener y escalar; nunca usar credenciales ajenas.
+
+**EN:** As of 2026-12-03, PR #349 and #371 are merged in GitHub; #364 remains open. The [Agent Portal guide](AGENT_PORTAL_GUIDE_ES_EN.md) describes a release candidate; the [commercial journey](COMMERCIAL_JOURNEY_ES_EN.md) clarifies individual grants and boundaries. **Merged does not mean production acceptance, granted permission or sales authorization.** Stop and escalate if permission is missing; never use someone else's credentials.
+
+Instrucciones de *evento*, no de clics imaginados / Event-based instructions, not assumed clicks:
 
 | Evento | Registrar solo si sucedió / Log only if it happened | No confundir |
 | --- | --- | --- |

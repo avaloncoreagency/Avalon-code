@@ -1,6 +1,6 @@
 # Avalon Core Agency — Manual de ventas para agentes (ES)
 
-**ID:** AVL-SALES-TEAM-001 · **Versión:** 1.0-draft · **Fecha:** 2026-11-24 · **Audiencia:** vendedores autorizados, instructores y propietarios · **Estado:** DOCUMENTACIÓN PREPARADA / REVISIÓN PENDIENTE. **Uso externo y venta: NO-GO hasta aprobaciones.**
+**ID:** AVL-SALES-TEAM-001 · **Versión:** 1.1-draft · **Revisión:** 2026-12-03 · **Audiencia:** vendedores autorizados, instructores y propietarios · **Estado:** DOCUMENTACIÓN PREPARADA / REVISIÓN PENDIENTE. **Uso externo y venta: NO-GO hasta aprobaciones.**
 
 ## 1. Qué es Avalon y qué representamos
 Avalon Core Agency desarrolla soluciones digitales para negocios: sitios web, tiendas online y sistemas CRM personalizados. El enfoque comercial es comprender el funcionamiento real de cada empresa, reducir fricción y presentar un alcance verificable. **No prometemos más clientes, ingresos, rankings ni resultados sin evidencia.** No inventamos testimonios o marcas de clientes.
@@ -95,7 +95,7 @@ Cadencia solo como **hipótesis condicionada a Legal y owners**: Día 0 contacto
 **Cierre:** comprobar contrato, aceptación, versión de alcance y autoridad. La oportunidad se marca ganada únicamente por el flujo autorizado de Avalon, no porque el vendedor pulse una etiqueta o reciba un “sí” verbal. No prometer que el agente puede editar ventas, facturas o comisiones.
 
 ## 10. CRM y Agent Portal — límites actuales
-El CRM canónico tiene **13 etapas detalladas agrupadas visualmente en 5 columnas**. Vendedor opera solo con permisos concedidos; algunos accesos se preparan en PR #349 (DRAFT), no son funcionalidades de producción certificadas. No se debe utilizar login ajeno de Miguel/Samuel.
+El CRM canónico tiene **13 etapas detalladas agrupadas visualmente en 5 columnas**. Estado al 03-dic-2026: PR #349 y #371 fusionados en GitHub; #364 permanece abierto. El [manual del Agent Portal](AGENT_PORTAL_GUIDE_ES_EN.md) describe un candidato; el [recorrido comercial](COMMERCIAL_JOURNEY_ES_EN.md) aclara los grants individuales y los límites. **Fusionado no equivale a producción aceptada, permiso concedido o GO comercial.** Ante falta de permiso o acceso, detener y escalar; nunca usar credenciales ajenas.
 
 **Registro mínimo permitido en un sistema privado aprobado:** identidad pública del negocio, fuente, audiencia agency_b2b, owner/vendedor autorizado, etapa real, evidencia de necesidad, score 1–5 explicado (si no existe campo, registro privado autorizado), contacto consentido, oposición, última actividad efectiva, siguiente tarea y fecha. No añadir datos clínicos, identificadores privados o contraseñas a notas. Si Agent Portal no muestra una función o hay “denied”, **detener y escalar**; no crear cuentas duplicadas o usar el CRM de propietarios para eludir controles.
 
