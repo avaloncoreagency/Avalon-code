@@ -62,20 +62,62 @@ export function CountUp({ to, suffix = "" }: { to: number; suffix?: string }) {
   return <span ref={ref} className={s.count}>{v}{suffix}</span>;
 }
 
-/** Ambient Higgsfield loop behind a section: lazy, muted, paused off-screen, skipped with reduced motion/data saver. */
+/** Ambient loop: keep the poster available, mount only when visible, and pause whenever playback is no longer appropriate. */
 export function AmbientVideo({ src, poster, className }: { src: string; poster?: string; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null); const [on, setOn] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [media, setMedia] = useState({ mounted: false, playing: false });
   useEffect(() => {
-    const el = ref.current; if (!el || !("IntersectionObserver" in window)) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) setOn(true);
-      const v = el.querySelector("video"); if (v) { if (e.isIntersecting) void v.play().catch(() => {}); else v.pause(); }
-    }, { rootMargin: "100px 0px" });
-    io.observe(el); return () => io.disconnect();
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const connection = (navigator as Navigator & {
+      connection?: EventTarget & { saveData?: boolean };
+    }).connection;
+    let intersecting = false;
+    const sync = () => {
+      const enabled = !motion.matches && !connection?.saveData;
+      const playing = enabled && intersecting && document.visibilityState !== "hidden";
+      // Pause immediately, even when a previous play() call is still resolving.
+      if (!playing) videoRef.current?.pause();
+      setMedia(prev => {
+        const mounted = enabled && (prev.mounted || playing);
+        return prev.mounted === mounted && prev.playing === playing ? prev : { mounted, playing };
+      });
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
+      intersecting = entry.isIntersecting && entry.intersectionRatio > 0;
+      sync();
+    }, { threshold: [0, .01] });
+    io.observe(el);
+    // Legacy Safari exposes addListener rather than MediaQueryList's EventTarget API.
+    if (typeof motion.addEventListener === "function") motion.addEventListener("change", sync);
+    else motion.addListener(sync);
+    connection?.addEventListener?.("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      io.disconnect();
+      if (typeof motion.removeEventListener === "function") motion.removeEventListener("change", sync);
+      else motion.removeListener(sync);
+      connection?.removeEventListener?.("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+      videoRef.current?.pause();
+    };
   }, []);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!media.playing) { video.pause(); return; }
+    let active = true;
+    void video.play().catch(() => { if (active) video.removeAttribute("data-on"); });
+    return () => { active = false; video.pause(); };
+  }, [media.mounted, media.playing, src]);
   return <div className={className ? `${s.ambient} ${className}` : s.ambient} ref={ref} aria-hidden="true" style={poster ? { backgroundImage: `url(${poster})` } : undefined}>
-    {on && <video src={src} muted loop playsInline autoPlay preload="none" onPlaying={e => e.currentTarget.setAttribute("data-on", "true")} />}
+    {media.mounted && <video ref={videoRef} src={src} muted loop playsInline preload="none"
+      onPlaying={e => { if (media.playing) e.currentTarget.setAttribute("data-on", "true"); else e.currentTarget.pause(); }}
+      onPause={e => e.currentTarget.removeAttribute("data-on")}
+      onError={e => e.currentTarget.removeAttribute("data-on")} />}
   </div>;
 }
