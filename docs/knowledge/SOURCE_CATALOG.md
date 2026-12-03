@@ -1,9 +1,11 @@
 # Catálogo de fuentes documentales — revisión inicial
 
-**ID:** KNI-SRC-001 · **Versión:** v0.4 · **Custodio propuesto:** Knowledge & Innovation.
-**Solidez:** PROPUESTO · **Vigencia:** POR REVISAR · **Aprobación:** BORRADOR · **Clasificación:** PUBLICABLE · **Última revisión:** 2026-11-22.
+**ID:** KNI-SRC-001 · **Versión:** v0.5 · **Custodio propuesto:** Knowledge & Innovation.
+**Solidez:** PROPUESTO · **Vigencia:** POR REVISAR · **Aprobación:** BORRADOR · **Clasificación:** PUBLICABLE · **Última revisión:** 2026-12-03.
 
 Inventario documental, no estado operativo. **Corte histórico:** `main@207ed3a3dc8fdae5dd949a7361733e441c530519` (2026-11-20). **Corte actualizado / revisión de sucesión:** `main@ff8191d23c99e3e4230f0d6e224230821c94aa43` (2026-11-22); evidencias incrementales en [KN-V3-01](../pm-v3/knowledge/evidence-and-decisions.md). Las fechas antiguas de cada fuente se conservan para auditar su vigencia. La lectura del código o su merge no certifica producción.
+
+**Corte actual de consolidación:** `main@e83b6778771a11658c45447e191d151ec9389891` (2026-12-03). Las entradas SRC-001–029 y sus estados de PR son referencias fechadas de noviembre; las nuevas fuentes y el apartado de sucesión de diciembre son la actualización, no una reescritura retrospectiva. Usar el [índice maestro](./README.md) para los once registros de continuidad y el backlog [#303](https://github.com/avaloncoreagency/Avalon-code/issues/303) para prioridades.
 
 ## Cómo interpretar el catálogo
 
@@ -42,6 +44,20 @@ No se incluyen documentos privados de clientes, contratos firmados, datos person
 | SRC-027 | [PR #314](https://github.com/avaloncoreagency/Avalon-code/pull/314): candidato Commercial OS V5 | HEAD `ed92f40c19ceca3f9a30c2a56bce23eb240c4bc7`; Draft en el corte | Candidato principal base de #316. No fusionar o desplegar por la sola presencia de archivos | POR REVISAR |
 | SRC-028 | [PR #316](https://github.com/avaloncoreagency/Avalon-code/pull/316): gate financiero de V5 | HEAD `a640e6799273995ebe935d448473f0abf286e434`; Draft en el corte | 9 checks `success` y Supabase Preview `skipped` observados en el SHA; no acreditan QA independiente, Safari físico ni migración productiva | POR REVISAR |
 | SRC-029 | [PR #317](https://github.com/avaloncoreagency/Avalon-code/pull/317): portal de empleados | HEAD `b7a5de68d4816655341c1aeedbab859dd6115ea5`; Draft en el corte | Candidato de Samuel, separado de Knowledge y V5; aprobación y despliegue no verificados por este departamento | POR REVISAR |
+| SRC-030 | [PR #318](https://github.com/avaloncoreagency/Avalon-code/pull/318): normalización V2 | HEAD `dda318ea561fedda33ae639d0ab68ec3ae371397`; fusionado al 2026-12-03 | Evidencia de integración documental, no aprobación de gobernanza | VIGENTE |
+| SRC-031 | [PR #319](https://github.com/avaloncoreagency/Avalon-code/pull/319): sucesión KN-V3-01 | HEAD `cccdc7e2a8d040a00aee4654fded050565285a11`; fusionado al 2026-12-03 | [Suplemento](../pm-v3/knowledge/evidence-and-decisions.md) fechado; no sustituye decisiones ni catálogo | VIGENTE |
+| SRC-032 | [PR #371](https://github.com/avaloncoreagency/Avalon-code/pull/371): release comercial y Dev Mode | HEAD `691d08a136574887732570320d2e5f1bedb9c877`; fusionado el 2026-12-03 | Integración en GitHub; release y migraciones remotas no inferidos | POR REVISAR |
+| SRC-033 | [PR #369](https://github.com/avaloncoreagency/Avalon-code/pull/369): Convergence & Infinity | HEAD `576cd2c66628226a51ee3d15d5df4498c4af1afb`; fusionado el 2026-12-03 | Reutilizar [inventario](../convergence/INFINITY.md) como snapshot, no como conteo actual | HISTÓRICO |
+| SRC-034 | [PR #363](https://github.com/avaloncoreagency/Avalon-code/pull/363) y [#379](https://github.com/avaloncoreagency/Avalon-code/pull/379): Agent Portal y Dev Mode | HEADs `70404ddf26cebc536f212188a1b7fabd9f485d62` y `62eba89b60f82ce93d6f1ac3ade5db6b95a236e5`; fusionados al corte | Propiedad de Samuel/integrador; no prueba aceptación de invitaciones, permisos o UI remotos | POR REVISAR |
+| SRC-035 | [Dev Mode / SOURCE-OWNERSHIP-001](../dev-mode/EVOLUTION.md) y [registro](../../src/lib/dev-mode/registry.ts) | Leídos en `main@e83b677` | Referencia canónica de source, repositorios, bridges, recuperación y controles de revisión. No activar Super Powers | VIGENTE |
+| SRC-036 | [Dependencias](../../package.json) y [lockfile](../../package-lock.json) | package.json blob `e7407aaf5706a4b12879c1f8db6b225e9d807cb3`, corte 2026-12-03; lockfile presente | Versiones declaradas de Avalon OS; no confundir con versiones de proyectos externos o runtime | VIGENTE |
+| SRC-037 | [Backup and Restore](../recovery/BACKUP_AND_RESTORE.md) | Blob `592cef3fcd106f36a326c736f8b5b4732fac7678`, corte 2026-12-03; describe ensayo del 2026-12-02 | Procedimiento de continuidad de DB/Auth/Storage; prueba de restauración productiva no verificada | POR REVISAR |
+| SRC-038 | [Matriz de aprobación de la Library](../library/APPROVAL_MATRIX.md) | Blob `5cb928a85938a72f4ed5f0c1891326762490be27`, 22 documentos pendientes y 0 aprobados al corte | Fuente generada de manifiestos; no editar a mano ni publicar como material autorizado | VIGENTE |
+| SRC-039 | [PR #352](https://github.com/avaloncoreagency/Avalon-code/pull/352): capacitación comercial | HEAD `521a15f9cec4e0a7a11acaeca1041eb593a688dc`; abierto; 11/11 blobs idénticos a main | Contenido presente; PM evalúa redundancia, no fusionar por duplicado. Consultar [Sales Enablement](../sales-enablement/README.md) | VIGENTE |
+| SRC-040 | [PR #353](https://github.com/avaloncoreagency/Avalon-code/pull/353): welcome-to-delivery | HEAD `0045cdf5b362649f0ee47139e2c5108ccf9bd105`; abierto; 15/15 blobs idénticos a main | Contenido presente; PM evalúa redundancia. Consultar [kit operativo](../client-operations/welcome-delivery-v1/README.md) | VIGENTE |
+| SRC-041 | [PR #346](https://github.com/avaloncoreagency/Avalon-code/pull/346): piloto manual QA | HEAD `7c0b13d4c2571b238f1c995a947ecc5c032eb`; abierto; su archivo no existe en main | Entregable preparado, pendiente de integración/ejecución; no duplicar casos | POR REVISAR |
+| SRC-042 | [Infrastructure Center](../../src/app/admin/settings/dev-mode/infrastructure.tsx) y [proveedores IA](../../src/lib/ai/provider-registry.ts) | Leídos en `main@e83b677` | Estado de conexión, consumo y presupuesto real requiere revisión privada de proveedores. Presupuesto cero en código no certifica factura | VIGENTE |
+| SRC-043 | [PR #384](https://github.com/avaloncoreagency/Avalon-code/pull/384), [#383](https://github.com/avaloncoreagency/Avalon-code/pull/383) y [#386](https://github.com/avaloncoreagency/Avalon-code/pull/386) | Abiertos al 2026-12-03 | Security/intake, login y navegación respectivamente. Bloqueos/validación de sus propietarios; no reimplementar | POR REVISAR |
 
 ## Conflictos y vacíos que requieren atención
 
@@ -68,6 +84,20 @@ No se incluyen documentos privados de clientes, contratos firmados, datos person
 
 **Regla de prueba:** GitHub `merged`, un check `success`, `Preview skipped` y “operando en producción” son cuatro hechos diferentes. Verificar rama, SHA, entorno, periodo y fuente primaria antes de registrar una decisión como VIGENTE o una función como VERIFICADA en el entorno remoto. Este cuadro no reemplaza validación de Cloud & Security, QA ni aceptación de Miguel/Samuel.
 
+
+## Sucesión y fuentes canónicas — 2026-12-03
+
+| Materia | Fuente actual de consulta | Material histórico/duplicado y tratamiento |
+| --- | --- | --- |
+| Knowledge | Índice, este catálogo, registro de decisiones; #268 + #318 + #319 fusionados | #264 y KN-V3-01 conservan checkpoints antiguos; no repetir merges |
+| Estado del release | GitHub main y exact SHA de #371/#369, CI y fuente primaria del entorno autorizado | `docs/stable-v1/RELEASE_CANDIDATE.md`, `docs/operations/LAUNCH_READINESS_ES_EN.md` y `docs/PRODUCTION_ACTIVATION.md` contienen afirmaciones de fechas distintas; no describen producción actual |
+| Módulos y arquitectura | Código del corte, lockfile, registro Dev Mode | `AVALON_OS_MODULES.md`, `AVALON_OMEGA_INTEGRATIONS.md`, `PROJECT_STATE.md`, `convergence/INFINITY.md` son snapshots, no inventarios vivos |
+| Source y repositorios privados | Source Code Center / Project Bridge / Repositories, expediente por versión; [estándar](../dev-mode/EVOLUTION.md) | No copiar listados privados a GitHub ni inferir acceso por registrar una URL |
+| Respaldo y recuperación | [procedimiento del 2 de diciembre](../recovery/BACKUP_AND_RESTORE.md), registros privados de respaldo/restauración | `RESPALDOS_Y_RECUPERACION.md` contiene plan y retención de noviembre, no evidencia actual. Ensayo sintético no equivale a restore de producción |
+| Manuales comerciales y onboarding | [manifiestos/índices de Sales](../sales-enablement/README.md) y [Client Operations](../client-operations/welcome-delivery-v1/README.md), [matriz de aprobación](../library/APPROVAL_MATRIX.md) | #352 y #353 abiertos pero 26/26 archivos idénticos en main; custodio/PM decide cierre, Knowledge no elimina ni cierra PR ajenos |
+| QA y seguridad | Evidencia nueva de QA/Cloud Security sobre el SHA y entorno correspondientes | #346 manual de piloto aún no incluido; #384 y #383 abiertos. CI o informes anteriores no sustituyen sus comprobaciones |
+
+**Autoridad:** GitHub es fuente de código y estado de PR; el servicio autorizado es fuente de despliegue, permisos, consumo y restauración; el registro corporativo privado es fuente de decisiones aprobadas y expedientes. El índice sólo enlaza. Si no se puede consultar un registro, su contenido se clasifica DESCONOCIDO; no se reconstruye a partir de memoria de conversaciones.
 
 ## Ampliación del inventario
 
