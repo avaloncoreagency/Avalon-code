@@ -1,6 +1,6 @@
 # Avalon Core Agency — Sales Agent Playbook (EN)
 
-**ID:** AVL-SALES-TEAM-001 · **Version:** 1.0-draft · **Date:** 2026-11-24 · **Audience:** authorized sellers, trainers, owners · **Status:** DOCUMENTED / PENDING REVIEW. **External outreach and sales are NOT AUTHORIZED.**
+**ID:** AVL-SALES-TEAM-001 · **Version:** 1.1-draft · **Reviewed:** 2026-12-03 · **Audience:** authorized sellers, trainers, owners · **Status:** DOCUMENTED / PENDING REVIEW. **External outreach and sales are NOT AUTHORIZED.**
 
 ## 1. What Avalon stands for
 Avalon Core Agency develops digital solutions for businesses: websites, online stores and custom CRM systems. Our approach is consultative: understand how the business works, preserve useful existing tools and define a scope we can actually deliver.
@@ -93,7 +93,7 @@ A deal becomes **won** only through the authorized contractual/transaction gate,
 ## 10. CRM and Agent Portal
 The canonical CRM has **13 detailed stages and five visual groups**: New (new, researched, contact-pending); In conversation (contacted, replied, qualified, meeting, diagnosed, nurture); Proposal (proposal, negotiation); Won (won); Lost (lost).
 
-Seller access depends on assigned roles and grants. The proposed staff portal and seller commercial views are under review in draft PR #349: **do not describe draft functionality as available in production**. Never sign in using an owner's credentials or try to bypass a denied permission.
+As of 2026-12-03, PR #349 and #371 are merged in GitHub; #364 remains open. The [Agent Portal guide](AGENT_PORTAL_GUIDE_ES_EN.md) describes a release candidate; the [commercial journey](COMMERCIAL_JOURNEY_ES_EN.md) clarifies individual grants and boundaries. **Merged does not mean production acceptance, granted permission or sales authorization.** Stop and escalate if permission is missing; never use someone else's credentials.
 
 When an authorized private workflow exists, log a verified business identity, public source, agency_b2b audience, assigned owner, true stage, confirmed need, explained 1–5 rating (in an approved private place), consent/channel or opt-out, actual interaction and next permitted action. No medical records, credentials or unnecessary personal data. A completed note is not proof of an external call. If access is missing, escalate; do not create parallel CRM records in spreadsheets or public docs.
 
