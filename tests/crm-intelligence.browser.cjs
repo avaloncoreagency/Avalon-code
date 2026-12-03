@@ -183,7 +183,10 @@ test('CRM Intelligence in the real app: quick add, discovery, conflicts, score, 
   await m.getByText('Beneficio bruto por venta: 10/10 · $3,500 (calculado)').waitFor();
   await m.screenshot({ path: `${EVIDENCE}/03-deal-review.png`, fullPage: true });
   await m.goto(`${origin}/admin/workspace/crm/lead/${leadId}?tab=recs`);
-  for (const service of ['AI Receptionist', 'CRM + seguimiento automatizado', 'Website Designer']) await m.getByText(service, { exact: true }).first().waitFor();
+  const recommendations = m.locator('#main');
+  for (const service of ['AI Receptionist', 'CRM + seguimiento automatizado', 'Website Designer']) {
+    await recommendations.getByText(service, { exact: true }).waitFor();
+  }
 
   // 6–8. Samuel logs a call + next contact without destroying Miguel's data; reassignment.
   await sPhone.goto(`${origin}/admin/workspace/crm/lead/${leadId}`);
