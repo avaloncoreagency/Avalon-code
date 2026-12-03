@@ -13,6 +13,7 @@ import { loadCompany } from "@/lib/comms/company-server";
 import { verifiedAgreement } from "@/lib/onboarding/evidence-server";
 import { smtpConfig } from "@/lib/comms/transport";
 import { ONBOARDING_ERROR, ONBOARDING_OK, OUTBOX_STATUS } from "@/lib/onboarding/text";
+import { onboardingReadError } from "@/lib/onboarding/read-error";
 import { approveAndSend, cancelEmail, generateManual, generateWelcomePackage, moveOnboarding, prepareEmail, recordAcceptance, recordDelivery, recordManualSend, setQa, toggleChecklist, updateOnboarding } from "../actions";
 import s from "@/components/sales/sales.module.css";
 
@@ -33,7 +34,7 @@ export default async function OnboardingDetail({ params, searchParams }: { param
   if (!r.error && !r.data) notFound();
   const t = (es: string, en: string) => pick(lang, es, en);
   if (r.error) return <Suite active="crm"><div className={s.hud}><OpsHeader lang={lang} active="clients" eyebrow="CRM / Onboarding" title="Onboarding" />
-    <p className={s.flash} data-tone="warn">{t("El módulo de onboarding requiere la migración 20261124140000 (pendiente de aplicar).", "Onboarding requires migration 20261124140000 (not applied yet).")}</p></div></Suite>;
+    <p className={s.flash} data-tone="warn" role="status">{pick(lang, ...onboardingReadError(r.error.code))}</p></div></Suite>;
   const o = r.data as Onb;
   const [client, contacts, projects, invoices, docs, outbox, owners, company] = await Promise.all([
     supabase.from("crm_clients").select("id,legal_name,trade_name,client_code").eq("id", o.client_id).single(),

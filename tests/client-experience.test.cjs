@@ -31,6 +31,22 @@ const versions = load("src/lib/contracts/versions.ts");
 const agreement = load("src/lib/contracts/agreement.ts");
 const company = { ...email.DEFAULT_COMPANY };
 
+test("onboarding reads distinguish schema, access, availability and unknown errors in ES/EN", () => {
+  const { onboardingReadError } = load("src/lib/onboarding/read-error.ts");
+  const cases = [
+    ["42P01", /estructura/, /structure/],
+    ["PGRST205", /estructura/, /structure/],
+    ["42501", /acceso/, /denied/],
+    ["PGRST003", /indisponible/, /unavailable/],
+    ["", /Recarga/, /Reload/],
+  ];
+  for (const [code, spanish, english] of cases) {
+    const [es, en] = onboardingReadError(code);
+    assert.match(es, spanish);
+    assert.match(en, english);
+  }
+});
+
 test("agent invitation: signed by the inviting owner, real link, ES/EN, escaped", () => {
   const miguel = email.signerFrom({ user_id: "u1", email: "avalonagencymh@gmail.com" }, "es");
   const samuel = email.signerFrom({ user_id: "u2", email: "avaloncoreagencysm@gmail.com" }, "en");

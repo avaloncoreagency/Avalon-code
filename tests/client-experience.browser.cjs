@@ -82,6 +82,10 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
   assert.equal(await page.locator('[data-onboarding-stage]').getAttribute('data-onboarding-stage'), 'preparation');
   const row = await one('select client_id, sale_id from crm_client_onboardings where id=$1', [onboardingId]);
   assert.deepEqual([row.client_id, row.sale_id], [client, sale.sale_id], 'onboarding hangs off crm_clients.id and the sale');
+  const onboardingUrl = page.url();
+  await page.goto(`${origin}/admin/workspace/crm/onboarding?stage=build`);
+  assert.equal(await eligible.count(), 0, 'a stage filter cannot make an onboarded sale eligible again');
+  await page.goto(onboardingUrl);
 
   // 2. Product, issued invoice and the real https URL.
   const details = page.locator('form').filter({ has: page.locator('input[name="live_url"]') });
@@ -239,10 +243,16 @@ test('Client experience: onboarding → manual → welcome e-mail → Clients 36
     }
     if (width === 390) await page.screenshot({ path: `${DIR}/onboarding-390.png`, fullPage: true });
   }
+  await db.query(`insert into crm_client_onboardings(client_id, title, product_type, created_by, updated_at)
+    select $1, 'Onboarding sintético ' || n, 'website', $2, now() + interval '1 minute' from generate_series(1, 101) n`, [client, OWNER]);
+  await page.goto(`${origin}/admin/workspace/crm/onboarding`);
+  assert.equal(await page.locator('[data-onboarding]').count(), 100, 'fixture fills the visible list');
+  assert.equal(await page.locator(`a[href$="/onboarding/${onboardingId}"]`).count(), 0, 'the original onboarding is outside the 100 visible rows');
+  assert.equal(await eligible.count(), 0, 'an onboarding outside the visible list still makes its sale ineligible');
   assert.deepEqual(errors, [], 'no client-side errors');
 });
 
-// Production today does NOT have migration 20261124140000: every new page must render (no HTTP 500) and say so.
+// Reconstruct the historical schema without onboarding to exercise graceful degradation.
 test('Client experience pages degrade honestly before migration 20261124140000', { timeout: 300000 }, async t => {
   if (process.env.CLIENT_EXPERIENCE_BROWSER !== '1') return t.skip('CLIENT_EXPERIENCE_BROWSER=1 required');
   const { PGlite } = require('@electric-sql/pglite'), { startBridge } = require('./support/rest-bridge.cjs');
@@ -274,7 +284,7 @@ test('Client experience pages degrade honestly before migration 20261124140000',
   t.after(() => require('./support/stop-child.cjs')(child));
   for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/login')).status < 500) break; } catch {} if (i === 149) assert.fail(log); await new Promise(r => setTimeout(r, 100)); }
   const cookie = 'sb-127-auth-token=base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') + '; avalon-lang=es';
-  for (const [path, text] of [['/admin/workspace/crm/onboarding', /migración 20261124140000/], [`/admin/workspace/crm/onboarding/00000000-0000-4000-8000-000000000001`, /migración 20261124140000/],
+  for (const [path, text] of [['/admin/workspace/crm/onboarding', /no encuentra la estructura de datos requerida/], [`/admin/workspace/crm/onboarding/00000000-0000-4000-8000-000000000001`, /no encuentra la estructura de datos requerida/],
     [`/admin/workspace/crm/clients/${client}`, /Requiere la migración 20261124140000/], ['/admin/settings/communications', /Migración 20261124140000 pendiente/]]) {
     const r = await fetch(origin + path, { headers: { cookie }, redirect: 'manual' });
     const body = await r.text();
