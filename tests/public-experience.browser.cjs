@@ -10,7 +10,7 @@ const stopChild = require("./support/stop-child.cjs");
 const widths = [320, 375, 390, 430, 768, 1440];
 const motionAssets = /\/brand\/u\/launch[^/]+\.(webp|mp4)$/;
 
-test("public navigation and launch against the local production build", { timeout: 150000 }, async t => {
+test("public navigation and launch against the local production build", { timeout: 180000 }, async t => {
   if (process.env.PUBLIC_BROWSER !== "1") return t.skip("PUBLIC_BROWSER=1 required");
   const { chromium } = require("playwright");
   const socket = createServer();
@@ -57,6 +57,51 @@ test("public navigation and launch against the local production build", { timeou
     }
     subtest.diagnostic(JSON.stringify({ reduced: results[0], returning: results[1] }));
     assert.deepEqual(results, [[], []]);
+  });
+
+  await t.test("ambient films are mounted only on visibility and respond to motion preference changes", async subtest => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
+    try {
+      await page.addInitScript(() => sessionStorage.setItem("avalon-intro-v2", "1"));
+      const requested = new Set();
+      page.on("request", request => {
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith("/horizon-loop.mp4")) requested.add(path);
+      });
+      await page.goto(origin, { waitUntil: "load" });
+      const chapter = page.locator("#cinema-horizon");
+      const film = chapter.locator("video");
+      assert.equal(await film.count(), 0, "off-screen Horizon does not mount a player");
+      assert.equal(requested.size, 0, "no early Horizon film requests");
+      await chapter.scrollIntoViewIfNeeded();
+      await film.waitFor({ state: "attached", timeout: 5000 });
+      assert.equal(await film.evaluate(v => v.autoplay), false, "playback requires the visibility effect, never native autoplay");
+      assert.equal(await film.evaluate(v => v.muted && v.playsInline), true);
+      const h264 = await film.evaluate(v => Boolean(v.canPlayType('video/mp4; codecs="avc1.42E01E"')));
+      if (h264) {
+        await page.waitForFunction(() => {
+          const v = document.querySelector("#cinema-horizon video");
+          return !!v && !v.paused && v.readyState >= 2;
+        }, null, { timeout: 8000 });
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await page.waitForFunction(() => document.querySelector("#cinema-horizon video")?.paused === true);
+        subtest.diagnostic("H.264 playback and off-screen pause observed");
+      } else {
+        subtest.diagnostic("H.264 decoding unsupported: mount/visibility/preference checks still run");
+      }
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await film.waitFor({ state: "detached", timeout: 5000 });
+      await chapter.scrollIntoViewIfNeeded();
+      assert.equal(await film.count(), 0, "changing motion preference removes the player even while visible");
+      assert.ok(await chapter.locator("picture img").isVisible(), "the still artwork remains visible");
+      const evidence = process.env.PUBLIC_EVIDENCE_DIR || (process.env.CI ? "evidence/public-qa" : "");
+      if (evidence) {
+        mkdirSync(evidence, { recursive: true });
+        await chapter.screenshot({ path: join(evidence, "horizon-reduced-motion-390.png"), timeout: 5000 });
+      }
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await film.waitFor({ state: "attached", timeout: 5000 });
+    } finally { await page.close(); }
   });
 
   await t.test("the homepage is immediately available without scripts", async () => {
