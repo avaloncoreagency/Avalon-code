@@ -55,9 +55,20 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       </section>
       <p className={v.state} data-tone={st.state}>{t(...STATE_LABEL[st.state])}{d.status === "void" && d.voidReason ? ` — ${d.voidReason}` : ""}</p>
       <p className={v.small} data-invoice-closing={d.closing.model}><strong>{closingText(d, lang)}</strong> · {t("Responsable de la venta", "Sales representative")}: {d.seller || "—"}</p>
-      <table className={v.lines}>
-        <thead><tr><th scope="col">{t("Servicio / descripción", "Service / description")}</th><th scope="col">{t("Cant.", "Qty")}</th><th scope="col">{t("Precio unit.", "Unit price")}</th><th scope="col">{t("Importe", "Amount")}</th></tr></thead>
-        <tbody>{d.lines.map((l, i) => <tr key={i}><td>{l.description}</td><td>{Number(l.quantity)}</td><td>{fmt(cents(l.unitPrice))}</td><td>{fmt(cents(l.total))}</td></tr>)}</tbody>
+      {/* Preserve native table relationships when CSS stacks the rows on narrow screens. */}
+      <table className={v.lines} role="table" data-invoice-lines>
+        <thead role="rowgroup"><tr role="row">
+          <th scope="col" role="columnheader">{t("Servicio / descripción", "Service / description")}</th>
+          <th scope="col" role="columnheader">{t("Cant.", "Qty")}</th>
+          <th scope="col" role="columnheader">{t("Precio unit.", "Unit price")}</th>
+          <th scope="col" role="columnheader">{t("Importe", "Amount")}</th>
+        </tr></thead>
+        <tbody role="rowgroup">{d.lines.map((l, i) => <tr key={i} role="row">
+          <td role="cell">{l.description}</td>
+          <td role="cell"><span className={v.lineLabel} aria-hidden="true">{t("Cant.", "Qty")}</span>{Number(l.quantity)}</td>
+          <td role="cell"><span className={v.lineLabel} aria-hidden="true">{t("Precio unit.", "Unit price")}</span>{fmt(cents(l.unitPrice))}</td>
+          <td role="cell"><span className={v.lineLabel} aria-hidden="true">{t("Importe", "Amount")}</span>{fmt(cents(l.total))}</td>
+        </tr>)}</tbody>
       </table>
       <table className={v.totals}><tbody>
         <tr><th scope="row">{t("Subtotal de la venta", "Sale subtotal")}</th><td>{fmt(cents(d.saleSubtotal))}</td></tr>

@@ -95,6 +95,13 @@ test('Invoices: view, PDF and print are read-only, correct, private and IDOR-saf
   assert.ok(body.startsWith('%PDF-1.4') && body.includes('(INV-QA-0001)') && !body.includes('NOTA INTERNA'));
   assert.ok(body.includes('Responsable de la venta: Invoice QA Owner'), 'PDF names the person responsible');
   fs.writeFileSync(`${DIR}/Avalon-Invoice-INV-QA-0001.pdf`, await pdf.body());
+  // Print intent must preserve URL context and invoke printing once, without writing records.
+  await page.addInitScript(() => { window.__invoicePrintCalls = 0; window.print = () => { window.__invoicePrintCalls++; }; });
+  await page.goto(invUrl + '?ok=invoiced&view=preview#print');
+  await page.waitForFunction(() => window.__invoicePrintCalls === 1 && location.hash === '');
+  assert.equal(new URL(page.url()).search, '?ok=invoiced&view=preview');
+  await page.locator('[data-print-invoice]').click();
+  await page.waitForFunction(() => window.__invoicePrintCalls === 2);
   // 4. IDOR: the same invoice id under another sale is not served.
   assert.equal((await page.request.get(`${origin}/admin/workspace/crm/sales/${other.sale_id}/invoices/${inv.invoice_id}/pdf`)).status(), 404);
   const idor = await page.goto(`${origin}/admin/workspace/crm/sales/${other.sale_id}/invoices/${inv.invoice_id}`);
@@ -133,7 +140,18 @@ test('Invoices: view, PDF and print are read-only, correct, private and IDOR-saf
     const mp = await m.newPage(); await mp.goto(invUrl); await mp.getByRole('article', { name: 'Invoice INV-QA-0001' }).waitFor();
     const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 1, `invoice at ${width}px overflow ${overflow}px`);
+    const line = mp.locator('[data-invoice-lines] tbody tr').first();
+    for (const cell of await line.locator('td').all()) assert.equal(await cell.isVisible(), true, 'all invoice line values stay visible');
+    assert.equal(await line.locator('td').count(), 4);
+    if (width < 640) {
+      for (const label of ['Qty', 'Unit price', 'Amount']) assert.equal(await line.getByText(label, { exact: true }).isVisible(), true);
+      assert.equal(await line.evaluate(el => getComputedStyle(el).display), 'grid');
+    }
     if (width === 390) await mp.screenshot({ path: `${DIR}/invoice-390.png`, fullPage: true });
+    await mp.emulateMedia({ media: 'print' });
+    assert.equal(await line.evaluate(el => getComputedStyle(el).display), 'table-row');
+    for (const cell of await line.locator('td').all()) assert.equal(await cell.isVisible(), true, 'print retains all four cells');
+    await mp.emulateMedia({ media: 'screen' });
     await m.close();
   }
 });
