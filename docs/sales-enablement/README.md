@@ -20,7 +20,7 @@
 | 05 | ES/EN | [Roofing/Fencing Sector Kit](../pm-v3/sales/sector-outreach-kit.md) | SM-V3-01, discovery y tres mensajes por industria |
 | 06 | ES/EN | [Programa de 7 días](TRAINING_7_DAYS_ES_EN.md) | Ejercicios sintéticos, evaluación y umbrales propuestos |
 | 07 | ES/EN | [Operación diaria](DAILY_OPERATIONS_ES_EN.md) | CRM, métricas, reportes, escalamiento, handoff |
-| 08 | ES/EN | [Presentación comercial](PRESENTATION_ES_EN.md) | Guion de diez diapositivas, no archivo PPTX |
+| 08 | ES/EN | [Presentación comercial](PRESENTATION_ES_EN.md) | Guion canónico y PPTX ES/EN editables entregados por separado; no binarios en GitHub |
 | 09 | ES/EN | [Welcome Package + inventario](WELCOME_PACKAGE_INVENTORY.md) | Correo de bienvenida, onboarding y datos para Claude |
 | 10 | ES/EN | [Manual del Agent Portal](AGENT_PORTAL_GUIDE_ES_EN.md) | Navegación y operaciones de vendedor; contrastar grants reales |
 | 11 | ES/EN | [Kit sectorial local](SECTOR_KIT_LOCAL_ES_EN.md) | Discovery por sectores, usar solo necesidades y productos autorizados |
@@ -51,12 +51,12 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 | C0 Recuperación | #303/#304, catálogo STABLE V1, #349 y documentos Sales leídos | VERIFICADO (fuentes inspeccionadas) | Revisiones continuas de SKU/portal |
 | C1 Playbook | Guías completas ES y EN | PREPARADO / REVISIÓN | Legal, Strategy, Product, owners |
 | C2 Guiones | 12 tipos de comunicación, roofing/fencing, opt-out | PREPARADO / REVISIÓN | Aprobar canal, mensajes, identidad |
-| C3 Materiales | Fichas, FAQ, matriz, checklists, presentación guionizada | PREPARADO / REVISIÓN | Diseño visual/branding y uso externo |
-| C4 Formación | Siete días, casos sintéticos, rúbrica objetiva | PREPARADO / REVISIÓN | Aprobar evaluación e impartir formación real |
+| C3 Materiales | Fichas, FAQ, matriz, checklists y dos PPTX editables (10 diapositivas por idioma) | PREPARADO / REVISIÓN | Logo oficial, branding final y aprobación externa |
+| C4 Formación | Siete días, diez preguntas, ocho tarjetas de decisión, clave separada y rúbrica 100 puntos | PREPARADO / REVISIÓN DE MESA | Aprobar evaluación e impartir formación real |
 | C5 Operación | SOP, taxonomía de eventos, KPIs y handoff Ops | PREPARADO / REVISIÓN | Finance valida, accesos CRM/Staff y QA |
 | C6 Welcome Package | Carta ES/EN, onboarding, inventario diez docs y JSON | PREPARADO / REVISIÓN | Legal/owners y distribución Staff aprobada |
 | C7 Handoff | [PR #352](https://github.com/avaloncoreagency/Avalon-code/pull/352): revisión histórica de 11 archivos, 43 enlaces y manifiesto | **Archivos presentes en main; PR aún abierto, no repetir merge** | Revisar sucesión y aprobación documental |
-| STABLE 1.1 | Guías Portal/sector ya existentes, tres anexos nuevos e índice/inventario conciliados | **PREPARADO EN RAMA AISLADA / REVISIÓN** | Validar cambios, integrar según PM y aceptar gates operativos |
+| STABLE 1.1 | Guías Portal/sector ya existentes, tres anexos nuevos, manuales reconciliados, evaluación práctica y referencia PPTX | **PREPARADO EN RAMA AISLADA / REVISIÓN** | Validar cambios, integrar según PM y aceptar gates operativos |
 
 **No confundir:** PREPARADO = archivo de contenido leído/confirmado; APROBADO = revisión documentada; INTEGRADO = merge autorizado con SHA y QA; PUBLICADO = deployment comprobado; ENTRENADO = persona evaluada. No se presume ningún paso posterior.
 
@@ -65,7 +65,7 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 |---|---|---|
 | 1 | Manual de ventas ES/EN | PLAYBOOK_ES/EN |
 | 2–3 | Llamadas y mensajes de prospección | SCRIPTS_ES_EN (sin envío) |
-| 4 | Presentación comercial | PRESENTATION_ES_EN, guion de diez diapositivas; no PPTX en el repositorio |
+| 4 | Presentación comercial | PRESENTATION_ES_EN, dos PPTX editables entregados fuera del repositorio, [evidencia #304](https://github.com/avaloncoreagency/Avalon-code/issues/304#issuecomment-7392555547) |
 | 5–6 | Discovery y objeciones | FIELD_KIT, SCRIPTS y ambos kits sectoriales |
 | 7 | Seguimiento de leads | DAILY_OPERATIONS y COMMERCIAL_JOURNEY |
 | 8–9 | Captación local y referidos | FIRST_TEN_CLIENTS y SALES-012 (consentidos; no activados) |
@@ -75,7 +75,7 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 | 13 | Retención | RETENTION; Ops conserva entrega y soporte |
 | 14 | Primeros diez clientes | FIRST_TEN_CLIENTS; meta acumulada propuesta, no resultado |
 
-**Regla de uso:** 14 entregables preparados documentalmente no significan 14 aprobaciones. El primer cliente requiere F0 del plan, política de venta aprobada y prueba humana de permisos. Para capacitación, usar el checklist y rúbrica existentes (umbral 85/100 propuesto; cero faltas críticas); no certificar automáticamente. Los textos antiguos sobre un PR pendiente o funciones de un candidato son históricos y quedan sujetos a la referencia de corte anterior. El vendedor no tiene por defecto permisos por su cargo, ni acceso global a CRM/Clients 360.
+**Regla de uso:** 14 entregables preparados documentalmente no significan 14 aprobaciones. El primer cliente requiere F0 del plan, política de venta aprobada y prueba humana de permisos. Para capacitación, entregar los enunciados de [Día 7](TRAINING_7_DAYS_ES_EN.md) sin clave; observar role-play, puntuar con los ocho anclajes de rúbrica (85/100 propuesto y cero faltas críticas) y conservar evidencia privada. No certificar automáticamente. Los textos antiguos sobre un PR pendiente o funciones de un candidato son históricos y quedan sujetos a la referencia de corte anterior. El vendedor no tiene por defecto permisos por su cargo, ni acceso global a CRM/Clients 360.
 
 ## Aceptación del departamento / Department acceptance
 - [x] Manual ES/EN con recorrido completo desde prospecto hasta Client Operations.
@@ -92,9 +92,9 @@ Si un código nuevo o decisión aprobada contradice este kit, **no intentar forz
 ## Handoff al PROJECT MANAGER
 **ID:** AVL-SALES-TEAM-001 / SM-V3-01 · **Departamento:** Sales & Marketing · **Prioridad:** P1.  
 **Problema:** futuros vendedores carecían de un paquete coherente, bilingüe, con límites de producto, guiones, entrenamiento, operación y manifiesto de bienvenida.  
-**Entregado:** paquete anterior presente en `main` (verificado 03-dic); PR #352 permanece abierto y no debe fusionarse por duplicado. Suplemento STABLE 1.1: recorrido comercial, primeros diez clientes, retención e índice/inventario actualizado en rama Sales aislada. No se modifica runtime.  
+**Entregado:** paquete anterior presente en `main` (verificado 03-dic); PR #352 permanece abierto y no debe fusionarse por duplicado. Suplemento STABLE 1.1 en [PR #390](https://github.com/avaloncoreagency/Avalon-code/pull/390): recorrido comercial, primeros diez clientes, retención, manuales ES/EN y kit reconciliados, examen y clave, PPTX documentados e inventario actualizado en rama Sales aislada. No se modifica runtime.  
 **Dependencias:** Legal/Compliance (canales/contratos), Finance/KPIs (métricas, comisiones), Business/Product/QA (SKU y demos), Client Operations (entrega), Samuel/Claude/Codex/PM (integración Staff/Agent Portal, con ownership y QA).  
-**Criterio:** revisión editorial de quince documentos inventariados, enlaces válidos, permisos reales verificados y aprobaciones por versión; ningún contacto/producto no autorizado. El guion de presentación es un material de capacitación, no un deck comercial aprobado.  
+**Criterio:** revisión editorial de quince documentos inventariados, enlaces válidos, permisos reales verificados y aprobaciones por versión; ningún contacto/producto no autorizado. El guion y los PPTX son materiales de capacitación; logo y uso comercial externo pendientes. No se distribuyeron por Agent Portal.  
 **Siguiente acción:** PM revisa paquete y asigna únicamente la incorporación del **inventario** en la distribución existente cuando Agent Portal y permisos estén aceptados; sin construir otro sistema ni fusionar de oficio.
 
 **No realizar campañas ni activar Radar, Guardian, OpenRouter, bots comerciales o proveedores pagados.**
