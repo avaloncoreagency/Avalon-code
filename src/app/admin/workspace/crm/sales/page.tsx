@@ -94,7 +94,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   ]);
   const ownerList = owners.data ?? [];
   return <Suite active="crm"><div className={s.hud}>
-    <OpsHeader lang={lang} active="sales" crm="sales" eyebrow="CRM / Ventas" title={pick(lang, "Ventas y entregas", "Sales and delivery")}
+    <OpsHeader lang={lang} active="sales" eyebrow="CRM / Ventas" title={pick(lang, "Ventas y entregas", "Sales and delivery")}
       lead={pick(lang, "Ingresos contratados frente a dinero cobrado, órdenes de trabajo abiertas y cada venta con su estado de contrato y entrega.", "Contracted revenue versus money collected, open work orders and every sale with its contract and delivery status.")}
       actions={<><Link className={`${s.button} ${s.primary}`} href={clientId ? `/admin/workspace/crm/sales/new?client=${clientId}` : "/admin/workspace/crm/sales/new"}>{pick(lang, "+ Registrar venta", "+ Record sale")}</Link><Link className={s.button} href={clientId ? `/admin/workspace/crm/quotes?client=${clientId}` : "/admin/workspace/crm/quotes"}>{pick(lang, "Cotizaciones", "Quotes")}</Link><Link className={s.button} href="/admin/workspace/crm/leads">{pick(lang, "Ver pipeline", "View pipeline")}</Link></>} />
     <OkFlash lang={lang} code={q(p, "ok")} /><ErrorFlash lang={lang} code={q(p, "error")} />

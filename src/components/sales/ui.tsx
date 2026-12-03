@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { directoryDisplayName } from "@/lib/identity/owners";
 import type { ReactNode } from "react";
-import { CrmNavigation, CrmTools } from "@/components/crm/navigation";
 import { pick, type Lang } from "@/lib/i18n";
 import { label, saleErrorText, tone } from "@/lib/sales/domain";
 import { workspaceFeedback } from "@/lib/crm/workspace-feedback";
@@ -10,11 +9,6 @@ import s from "./sales.module.css";
 export type Query = Record<string, string | string[] | undefined>;
 export const q = (params: Query, key: string) => (typeof params[key] === "string" ? params[key] as string : undefined);
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Legacy operational routes are available under one collapsed, accessible tool menu. */
-export function OpsLinks({ lang, active }: { lang: Lang; active?: string }) {
-  return <CrmTools lang={lang} active={active} />;
-}
 
 /**
  * Sales Center: one commercial workspace. Quotes (the only proposal engine) and closed sales share these tabs; the
@@ -35,13 +29,10 @@ export function SalesCenterTabs({ lang, active }: { lang: Lang; active: string }
   </nav>;
 }
 
-/** Main navigation always exposes Leads Pipeline, Sales and Clients 360°. */
-export function OpsHeader({ lang, active, crm, title, eyebrow, lead, actions }: {
-  lang: Lang; active: string; crm?: string; title: string; eyebrow: string; lead?: string; actions?: ReactNode;
+export function OpsHeader({ lang, active, title, eyebrow, lead, actions }: {
+  lang: Lang; active: string; title: string; eyebrow: string; lead?: string; actions?: ReactNode;
 }) {
   return <>
-    <CrmNavigation active={crm === "sales" || active === "sales" || active === "new" ? "sales" : crm === "clients" || active === "clients" ? "clients" : active} lang={lang} />
-    <OpsLinks lang={lang} active={active} />
     {["sales", "new", "quotes", "collections", "subscriptions"].includes(active) && <SalesCenterTabs lang={lang} active={active} />}
     <header className={s.header}>
       <div><p className={s.eyebrow}>{eyebrow}</p><h1>{title}</h1>{lead && <p className={s.lead}>{lead}</p>}</div>

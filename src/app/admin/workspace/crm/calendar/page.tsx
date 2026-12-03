@@ -4,9 +4,8 @@ import { personDisplayName } from "@/lib/identity/owners";
 import Link from "next/link";
 import { Suite } from "@/components/suite/suite";
 import { SharedCalendar } from "@/components/crm/shared-calendar";
-import { CrmNavigation } from "@/components/crm/navigation";
 import { dayInZone, isCalendarDay, moveDay, moveMonth, type CalendarEvent, type DayBanner, type CalendarView } from "@/lib/crm/shared-calendar";
-import { OpsLinks, Tag, ownerName, q, UUID_RE, type Query } from "@/components/sales/ui";
+import { Tag, ownerName, q, UUID_RE, type Query } from "@/components/sales/ui";
 import { requireOwner } from "@/lib/auth/session";
 import { getLang } from "@/lib/i18n-server";
 import { AVALON_TIME_ZONE, pick, formatDate } from "@/lib/i18n";
@@ -77,7 +76,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const link = (params: Record<string, string>) => `?${new URLSearchParams({ date: focusDate, view: calendarView, ...(agendaPage > 0 ? { agenda_page: String(agendaPage) } : {}), ...(who === null ? { owner: "all" } : who !== userId ? { owner: who } : {}), ...(days === 60 ? { days: "60" } : {}), ...params })}`;
   return (
     <Suite active="crm">
-      <CrmNavigation active="calendar" lang={lang} />
       <SharedCalendar events={calendarEvents.data ?? []} banners={dayBanners.data ?? []}
         owners={owners.data ?? []} clients={linkedClients.data ?? []} leads={linkedLeads.data ?? []}
         userId={userId} initialToday={today} initialDate={focusDate} initialView={calendarView} lang={lang}
@@ -98,7 +96,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <Link className={`${s.button} ${s.ghost}`} href={link({ days: days === 30 ? "60" : "30", agenda_page: "0" })}>{days === 30 ? pick(lang, "Ver 60 días", "Show 60 days") : pick(lang, "Ver 30 días", "Show 30 days")}</Link>
           </div>
         </header>
-        <OpsLinks lang={lang} />
         <nav className={s.actions} aria-label={pick(lang, "Páginas de agenda operativa", "Operations agenda pages")}>
           {agendaPage > 0 ? <Link className={s.button} href={link({ agenda_page: String(agendaPage - 1) })}>{pick(lang, "Anterior", "Previous")}</Link> : null}
           <span>{pick(lang, "Página", "Page")} {agendaPage + 1} · {pick(lang, "Hasta 50 registros por tipo, ordenados por fecha e ID. No son totales financieros.", "Up to 50 records per type, ordered by date and ID. These are not financial totals.")}</span>

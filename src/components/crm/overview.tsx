@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CrmNavigation, CrmTools } from "./navigation";
 import { COMMON_UNITS, canonicalUnit, latestPerUnit } from "@/lib/crm/usage-units";
 import { pick, type Lang } from "@/lib/i18n";
 import s from "./crm.module.css";
@@ -38,7 +37,7 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-export function CrmOverview({ radarEnabled = false, lang = "es" }: { radarEnabled?: boolean; lang?: Lang } = {}) {
+export function CrmOverview({ lang = "es" }: { lang?: Lang } = {}) {
   const t = (es: string, en: string) => pick(lang, es, en);
   const num = (v: number) => v.toLocaleString(lang);
   const day = (v: string) => new Date(v).toLocaleDateString(lang);
@@ -95,8 +94,6 @@ export function CrmOverview({ radarEnabled = false, lang = "es" }: { radarEnable
         </div>
         <Link className={s.link} href="/admin/dashboard">← {t("Dashboard principal", "Main dashboard")}</Link>
       </header>
-      <CrmNavigation lang={lang} />
-      <CrmTools active="overview" radar={radarEnabled} lang={lang} />
 
       <section className={s.panel} aria-labelledby="usage-heading">
         <h2 id="usage-heading">{t("Centro de consumo de IA · Uso de tokens y costos", "AI usage center · Token use and costs")}</h2>

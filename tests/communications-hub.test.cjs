@@ -79,16 +79,19 @@ test('all four communications operations routes are owner-only and linked from h
   assert.match(conversations,/No fabricated messages, calls or transcripts/);
 });
 
-test('single top-level Communication Hub replaces both legacy communications sidebar modules',()=>{
+test('the main menu lists a single Communication Hub and marks its editors active',()=>{
   const modules=read('src/components/suite/modules.ts');
-  const shell=read('src/components/suite/suite.tsx');
+  const nav=read('src/components/suite/workspace-navigation.tsx');
   const dashboard=read('src/app/admin/dashboard/page.tsx');
   assert.match(modules,/slug: "ai-communications", key: "communications"/);
   assert.match(modules,/name: "COMMUNICATION HUB"/);
   assert.doesNotMatch(modules,/slug: "ai-receptionist"/);
   assert.doesNotMatch(modules,/slug: "ai-chatbots"/);
-  assert.match(shell,/active === "ai-receptionist" \|\| active === "ai-chatbots"/);
-  assert.match(shell,/aria-current={navActive === m.slug/);
+  for (const editor of ['ai-receptionist','ai-chatbots']) {
+    assert.ok(nav.includes(`["/admin/workspace/${editor}", "/admin/workspace/ai-communications"]`));
+  }
+  assert.match(nav,/item\(module.href, module.name, module.name, module.icon\)/);
+  assert.match(nav,/aria-current=\{current === destination \? "page"/);
   assert.match(dashboard,/communications: chatbotCount/);
   assert.doesNotMatch(dashboard,/receptionist: stat\(/);
   assert.match(read('src/components/suite/module-cards.tsx'),/Workspace available/);

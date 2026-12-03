@@ -1,5 +1,4 @@
 import { personDisplayName } from "@/lib/identity/owners";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { requireOwner, displayName } from "@/lib/auth/session";
@@ -12,6 +11,8 @@ import { Icon } from "./icons";
 import { SuiteChrome, type ChromeNotification, type StaffNotice } from "./chrome";
 import { loadStaffPresence } from "@/lib/office/presence-query";
 import { INACTIVE } from "@/lib/office/presence";
+import { radarExternalEnabled } from "@/lib/crm/radar-control";
+import { WorkspaceNavigation } from "./workspace-navigation";
 import s from "./suite.module.css";
 
 const sectionNames: Record<string, { es: string; en: string }> = {
@@ -65,34 +66,6 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
       </button>
     </form>
   );
-  const nav = (
-    <nav aria-label={pick(lang, "Navegación principal", "Main navigation")} className={s.nav}>
-      <Link className={s.navItem} aria-current={active === "dashboard" ? "page" : undefined} href="/admin/dashboard" title="Dashboard">
-        <Icon name="dashboard" /><span className={s.navLabel}>Dashboard</span>
-      </Link>
-      <Link className={s.navItem} aria-current={active === "search" ? "page" : undefined} href="/admin/search" title={pick(lang, "Buscar", "Search")}>
-        <Icon name="search" /><span className={s.navLabel}>{pick(lang, "Buscar", "Search")}</span>
-      </Link>
-      <p className={s.navGroup}>{pick(lang, "Módulos", "Modules")}</p>
-      {modules.map(m => (
-        <Link key={m.slug} className={s.navItem} data-accent={m.accent} aria-current={navActive === m.slug ? "page" : undefined} href={m.href} title={m.name}>
-          <Icon name={m.icon} /><span className={s.navLabel}>{m.name}</span>
-        </Link>
-      ))}
-      <Link className={s.navItem} href="/admin/staff" title="AGENT PORTAL" aria-label="AGENT PORTAL" aria-current={active === "staff" ? "page" : undefined}><Icon name="profile" /><span className={s.navLabel}>{"AGENT PORTAL"}</span></Link>
-      <p className={s.navGroup}>{pick(lang, "Cuenta", "Account")}</p>
-      <Link className={s.navItem} aria-current={active === "settings" ? "page" : undefined} href="/admin/settings" title={pick(lang, "Configuración", "Settings")}>
-        <Icon name="settings" /><span className={s.navLabel}>{pick(lang, "Configuración", "Settings")}</span>
-      </Link>
-      <Link className={s.navItem} aria-current={active === "security" ? "page" : undefined} href="/admin/security" title={pick(lang, "Seguridad", "Security")}>
-        <Icon name="shield" /><span className={s.navLabel}>{pick(lang, "Seguridad", "Security")}</span>
-      </Link>
-      <Link className={s.navItem} aria-current={active === "profile" ? "page" : undefined} href="/admin/profile" title={pick(lang, "Perfil", "Profile")}>
-        <Icon name="profile" /><span className={s.navLabel}>{pick(lang, "Perfil", "Profile")}</span>
-      </Link>
-    </nav>
-  );
-
   return (
     <SuiteChrome
       lang={lang}
@@ -105,7 +78,7 @@ export async function Suite({ children, active = "dashboard" }: { children: Reac
       initialNoticeError={Boolean(inbox.error)}
       initialPresence={presence.byUser[session.user.id] ?? INACTIVE}
       moduleStatus={overdue.error === null ? "ready" : overdue.error === "schema_pending" ? "schema_pending" : "unavailable"}
-      nav={nav}
+      nav={<WorkspaceNavigation lang={lang} radarEnabled={radarExternalEnabled()} />}
       logout={logout}
     >
       {children}
