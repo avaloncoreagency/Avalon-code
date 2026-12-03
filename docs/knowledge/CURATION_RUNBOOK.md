@@ -1,7 +1,7 @@
 # Procedimiento de incorporación y mantenimiento de conocimiento
 
-**ID:** KNI-SOP-001 · **Versión:** v0.3 · **Custodio propuesto:** Knowledge & Innovation.
-**Solidez:** PROPUESTO · **Vigencia:** POR REVISAR · **Aprobación:** BORRADOR · **Clasificación:** PUBLICABLE · **Última revisión:** 2026-11-22.
+**ID:** KNI-SOP-001 · **Versión:** v0.4 · **Custodio propuesto:** Knowledge & Innovation.
+**Solidez:** PROPUESTO · **Vigencia:** POR REVISAR · **Aprobación:** BORRADOR · **Clasificación:** PUBLICABLE · **Última revisión:** 2026-12-03.
 
 El procedimiento no habilita agentes, gastos, integraciones, aprobaciones automáticas ni cambios productivos.
 
@@ -49,6 +49,39 @@ Este repositorio es público. No guardar aquí datos reales de clientes, contrat
 
 Estos son **criterios de revisión**; no representan pruebas automatizadas o realizadas contra sistemas externos.
 
+## Continuidad y transferencia de un proyecto — STABLE V1
+
+Este procedimiento **reutiliza** [SOURCE-OWNERSHIP-001 y Dev Mode](../dev-mode/EVOLUTION.md), [Project Bridge](../project-bridge/PROJECT_BRIDGE.md), [cooperación](../dev-bridge/COOPERATION.md) y [procedimiento de recuperación](../recovery/BACKUP_AND_RESTORE.md). No concede acceso a sistemas externos ni sustituye sus controles. Aplicable a websites, e-commerce, CRM y al propio Avalon OS.
+
+### Recepción y cambio de responsable
+
+1. Abrir el [índice maestro](./README.md), localizar el expediente del producto en **Settings → Developer Mode → Source Code Center**, o en Clients 360 / editor especializado mediante su enlace de source. Para Avalon OS, consultar GitHub, el Issue y `main@SHA`.
+2. Comprobar identidad canónica del producto y responsable técnico. En un canal privado autorizado, registrar repositorio y visibilidad, rama, SHA, ruta, versión sellada de Project Bridge y limitaciones; no copiar identificadores o URL privadas al catálogo público. Si una referencia no abre con permisos propios, registrar **DESCONOCIDO / BLOQUEADO** y pedir al custodio que resuelva el acceso. No tomar la sesión de otra persona.
+3. Verificar estándar de código fuente: fuente editable completa, activos/licencias, lockfiles, README, configuración de ejemplo sin valores secretos, schema/migraciones aplicables, instrucciones de build/deploy, pruebas, evidencia y registro de cambios. Usar la revisión de la versión seleccionada de Source Code Center; no crear un segundo registro de archivos.
+4. Consultar **Repositories** para la referencia Git exacta, **Bridges** para handoffs de trabajo, e **Infrastructure / Deployments / Security & Recovery** para contexto de infraestructura, ambiente, respaldo y restauración. El propietario técnico de cada registro confirma su exactitud. Si existe un informe antiguo, etiquetarlo HISTÓRICO y enlazar la fuente sucesora.
+5. Obtener, sólo con acceso autorizado, la versión sellada o copia privada exacta. Verificar manifiesto y huella SHA-256; el comando de comprobación ya documentado por Dev Mode es `node scripts/project-bridge/verify-export.cjs <ZIP> [SHA-256 esperado]`. No ejecutar importación o restauración en producción desde Knowledge. Preservar el original y cualquier despliegue vigente.
+6. Reproducir la recuperación y build en un entorno aislado, sin datos reales ni credenciales productivas, por el custodio técnico. Separar pruebas del código, sesión, permisos, backup y deploy; utilizar el SHA exacto. Si requiere servicios, permisos o gastos no autorizados, detener ese paso y registrar dependencia.
+7. Usar **Continue development** de la versión privada seleccionada o el handoff existente de Dev Bridge. Entregar sólo al propietario/agente autorizado; especificar qué se completó, qué falta, criterios y una acción siguiente. Un prompt copiado no ejecuta una IA ni otorga acceso.
+8. El propietario receptor confirma que puede localizar la fuente y recuperar la versión correcta de forma independiente. Registrar fecha, responsable, evidencia, resultado y aceptación explícita en el sistema autorizado. Sin confirmación, el handoff queda REPORTADO; sin prueba de recuperación, la restauración queda NOT_RUN/DESCONOCIDA.
+
+### Registro mínimo en el expediente privado existente
+
+| Campo requerido | Criterio de aceptación |
+| --- | --- |
+| Identidad y propiedad | Producto/servicio, responsable y custodio; referencia al Issue si aplica |
+| Fuente exacta | Repositorio autorizado, rama, SHA, ruta, versión sellada, fecha y clasificación |
+| Dependencias | Stack y lockfiles, licencias, configuración de ejemplo, proveedores y restricciones |
+| Continuidad | Historial, README, build/deploy documentados, pruebas y limitaciones |
+| Recuperación | Ubicación privada aprobada, tipo de respaldo, fecha, huella y evidencia de restore aislado |
+| Estado | Solidez V2, vigencia, aprobación, alcance, ambiente, SHA, resultado o motivo del bloqueo |
+| Transferencia | Responsable receptor, confirmación de acceso y prueba propia, acción siguiente y fecha |
+
+No guardar contraseñas, tokens, cookies, secretos, datos sensibles, archivos de clientes ni respaldos en GitHub público ni en prompts. Los mecanismos de credenciales, retención, permisos y custodia privada requieren aprobación de los propietarios. La comprobación de acceso y restauración se hace por los responsables autorizados, no se presume.
+
+### Aceptación de continuidad
+
+El índice y este procedimiento pueden verificarse editorialmente. **Un proyecto sólo se declara recuperable** cuando el responsable y el receptor localizan la versión exacta, comprueban que el código/activos son completos y validan recuperación aislada con evidencia suficiente. El estándar existente exige además controles de publicación y de calidad; consultar [Quality Gates](../product-studio/QUALITY.md) y [aceptación de entrega](../client-operations/ACCEPTANCE_GATES_ES.md). Si falta fuente privada, backup o acceso, registrar la tarea pendiente en el expediente y escalar a PROJECT MANAGER, sin generar otro backlog.
+
 ## Cadencia y escalamiento propuestos
 
 | Evento | Acción editorial |
@@ -59,7 +92,7 @@ Estos son **criterios de revisión**; no representan pruebas automatizadas o rea
 | Cada mes | Revisar manuales de alto uso y enlaces señalados |
 | Cada trimestre | Revisar documentos estables; detectar duplicados, fuentes sin custodia y vigencia vencida |
 
-El calendario no autoriza tareas programadas ni llamadas automáticas. PROJECT MANAGER decide el seguimiento operativo según recursos disponibles.
+El calendario no autoriza tareas programadas ni llamadas automáticas. Durante la congelación STABLE V1, conservar únicamente revisiones justificadas por cambios, incidencias o handoffs reales. No investigar nuevas tecnologías ni activar Super Powers; PROJECT MANAGER decide el seguimiento operativo según recursos disponibles.
 
 ## Handoff mínimo a PROJECT MANAGER
 
