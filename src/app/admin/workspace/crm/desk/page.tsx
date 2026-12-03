@@ -76,7 +76,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   return (
     <Suite active="crm">
       <section className={s.hud} aria-labelledby="desk-title">
-        <OpsHeader lang={lang} active="" crm="leads" eyebrow={pick(lang, "CRM · Mesa comercial", "CRM · Sales desk")}
+        <OpsHeader lang={lang} active="" eyebrow={pick(lang, "CRM · Mesa comercial", "CRM · Sales desk")}
           title={pick(lang, "Mesa comercial", "Sales desk")}
           lead={pick(lang, "Registrar, diagnosticar, calificar y dar seguimiento a prospectos de Avalon. Miguel Hobaica y Samuel Muñoz ven los mismos leads; cada cambio queda con autor.", "Register, diagnose, score and follow up Avalon prospects. Miguel Hobaica and Samuel Muñoz see the same leads; every change keeps its author.")} />
         {schemaPending && <p className={s.flash} data-tone="warn" role="alert">{intelErrorText(lang, "schema_pending")}</p>}

@@ -45,15 +45,15 @@ test('CRM primary order and secondary access exist as real pages', () => {
   assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), 'Leads Pipeline → Ventas → Clientes 360');
   assert.equal((nav.match(/slug: "/g) || []).length, 3, 'three daily CRM sections including Sales');
   assert.ok(nav.includes('slug: "sales", label: "Ventas", href: "/admin/workspace/crm/sales"'));
-  const tools = read('src/components/crm/navigation.tsx');
-  for (const p of ['hunter', 'desk', 'calendar', 'tasks', 'kpis']) assert.ok(tools.includes(`/admin/workspace/crm/${p}`), `${p} remains available via tools`);
+  const tools = read('src/components/suite/workspace-navigation.tsx');
+  for (const p of ['hunter', 'desk', 'calendar', 'tasks', 'kpis']) assert.ok(tools.includes('`${crm}/' + p + '`'), `${p} remains available in the workspace menu`);
   for (const p of ['sales', 'sales/new', 'clients', 'notifications', 'activity', 'settings', 'calendar', 'tasks']) {
     const file = `src/app/admin/workspace/crm/${p}/page.tsx`;
     assert.ok(fs.existsSync(file), file);
     assert.match(read(file), /requireOwner\(\)/, `${file} verifies the owner server-side`);
   }
-  const ui = read('src/components/sales/ui.tsx');
-  assert.match(ui, /<CrmTools lang={lang} active={active} \/>/);
+  assert.match(read('src/components/suite/suite.tsx'), /<WorkspaceNavigation /);
+  for (const file of src) assert.doesNotMatch(read(file), /\b(?:CrmNavigation|CrmTools|OpsLinks)\b/, file);
 });
 
 test('dashboard and settings report CRM state from real tables, not owner names', () => {
@@ -67,7 +67,7 @@ test('dashboard and settings report CRM state from real tables, not owner names'
 
 test('engineering tools enter through Settings and Dev Bridge stays out of the primary menu', () => {
   assert.doesNotMatch(read('src/components/suite/suite.tsx'), /href:\s*["']\/admin\/dev-bridge/);
-  assert.doesNotMatch(read('src/components/crm/navigation.tsx'), /href=["']\/admin\/dev-bridge/);
+  assert.doesNotMatch(read('src/components/suite/workspace-navigation.tsx'), /item\("\/admin\/dev-bridge/);
   const settings = read('src/app/admin/settings/page.tsx');
   assert.ok(settings.indexOf('id="developer-mode"') < settings.indexOf('id="status"'));
   assert.match(read('src/app/admin/dev-bridge/page.tsx'), /<DevModeFrame>/);

@@ -41,7 +41,7 @@ export default async function DiscoveryPage({ params, searchParams }: { params: 
   return (
     <Suite active="crm">
       <section className={s.hud} aria-labelledby="disc-title">
-        <OpsHeader lang={lang} active="" crm="desk" eyebrow={pick(lang, "Business Intelligence · Diagnóstico comercial", "Business Intelligence · Commercial diagnosis")}
+        <OpsHeader lang={lang} active="" eyebrow={pick(lang, "Business Intelligence · Diagnóstico comercial", "Business Intelligence · Commercial diagnosis")}
           title={lead.data.company} actions={<Link className={s.button} href={base}>{pick(lang, "Volver al Deal Review", "Back to Deal Review")}</Link>} />
         <form method="get" className={s.toolbar} aria-label={pick(lang, "Industria", "Industry")}>
           <label><span>{pick(lang, "Industria del diagnóstico", "Diagnosis industry")}</span>

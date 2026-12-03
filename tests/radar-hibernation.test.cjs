@@ -7,16 +7,11 @@ const path = require("node:path");
 const read = f => fs.readFileSync(f, "utf8");
 
 test("CRM navigation only lists Radar when the server switch is on; website inquiries are listed instead", () => {
-  const nav = read("src/components/crm/navigation.tsx");
-  assert.doesNotMatch(nav.slice(nav.indexOf("const tools"), nav.indexOf("] as const;")), /\/crm\/hunter/, "Radar is not a regular tool");
-  assert.match(nav, /const showRadar = radar \?\? radarExternalEnabled\(\);/);
-  assert.match(nav, /showRadar \? \[radarTool\] : \[\]/);
-  // Client components cannot read the server-only switch: they must receive it evaluated on the server.
-  const crm = fs.readFileSync("src/components/crm/crm.tsx", "utf8");
-  assert.match(crm, /<CrmTools active=\{section\} lang=\{lang\} radar=\{radarEnabled\} \/>/);
-  assert.match(fs.readFileSync("src/app/admin/workspace/crm/[section]/page.tsx", "utf8"), /radarEnabled=\{radarExternalEnabled\(\)\}/);
-  assert.match(fs.readFileSync("src/components/crm/overview.tsx", "utf8"), /<CrmTools active="overview" radar=\{radarEnabled\} lang=\{lang\} \/>/);
-  assert.match(nav, /\/admin\/workspace\/crm\/inbound/);
+  const nav = read("src/components/suite/workspace-navigation.tsx");
+  assert.doesNotMatch(nav.slice(nav.indexOf("const operations"), nav.indexOf("const products")), /\/hunter/, "Radar is not a regular tool");
+  assert.match(nav, /radarEnabled \? \[radarTool\] : \[\]/);
+  assert.match(read("src/components/suite/suite.tsx"), /<WorkspaceNavigation lang=\{lang\} radarEnabled=\{radarExternalEnabled\(\)\}/);
+  assert.match(nav, /\$\{crm\}\/inbound/);
 });
 
 test("the Radar page renders a server-side suspension notice before the Radar component when disabled", () => {
@@ -32,7 +27,7 @@ test("no active commercial screen links to Radar; pending inquiries open the web
   const files = [];
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(e.name)) files.push(p); } };
   roots.forEach(walk);
-  const allowed = new Set(["src/components/crm/navigation.tsx", "src/components/crm/crm.tsx", "src/components/crm/titan-radar.tsx"].map(f => path.normalize(f)));
+  const allowed = new Set(["src/components/suite/workspace-navigation.tsx", "src/components/crm/crm.tsx", "src/components/crm/titan-radar.tsx"].map(f => path.normalize(f)));
   const offenders = files.filter(f => !allowed.has(path.normalize(f)) && !f.includes(`${path.sep}radar${path.sep}`) && /href=\{?["'`]\/admin\/workspace\/crm\/hunter|["'`]\/admin\/workspace\/crm\/hunter["'`],/.test(read(f)));
   assert.deepEqual(offenders, [], "only the gated navigation entry may point to Radar");
   assert.match(read("src/components/crm/command-summary.tsx"), /\/admin\/workspace\/crm\/inbound/);

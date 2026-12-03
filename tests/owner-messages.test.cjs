@@ -4,11 +4,10 @@ const { readFileSync } = require("node:fs");
 
 const page = readFileSync("src/app/admin/workspace/crm/messages/page.tsx", "utf8");
 const actions = readFileSync("src/app/admin/workspace/crm/messages/actions.ts", "utf8");
-const nav = readFileSync("src/components/crm/navigation.tsx", "utf8");
+const nav = readFileSync("src/components/suite/workspace-navigation.tsx", "utf8");
 
 test("owner Messages is a real CRM destination, not an external or synthetic inbox", () => {
-  assert.match(nav, /slug: "messages".*\/admin\/workspace\/crm\/messages/);
-  assert.match(nav, /messages: \["Mensajes internos", "Internal messages"\]/);
+  assert.match(nav, /item\(`\$\{crm\}\/messages`, "Mensajes internos", "Internal messages"/);
   assert.match(page, /await requireOwner\(\)/);
   assert.match(page, /staff_private_messages/);
   assert.match(page, /staff_contacts/);

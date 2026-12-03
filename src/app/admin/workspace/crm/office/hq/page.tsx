@@ -1,5 +1,4 @@
 import { Suite } from "@/components/suite/suite";
-import { CrmNavigation } from "@/components/crm/navigation";
 import { Office } from "@/components/office/office";
 import { requireOwner } from "@/lib/auth/session";
 import { getLang } from "@/lib/i18n-server";
@@ -16,7 +15,6 @@ export default async function HqPage() {
   const lang = await getLang();
   return (
     <Suite active="crm">
-      <CrmNavigation active="office" />
       <div style={{ padding: "0 16px 16px" }}>
         <Office lang={lang} />
       </div>

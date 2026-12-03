@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { Suite } from "@/components/suite/suite";
 import { CrmOverview } from "@/components/crm/overview";
-import { OpsLinks } from "@/components/sales/ui";
 import { requireOwner } from "@/lib/auth/session";
-import { radarExternalEnabled } from "@/lib/crm/radar-control";
 import { getLang } from "@/lib/i18n-server";
 import { pick } from "@/lib/i18n";
 import { run, countRows } from "@/lib/os/data";
@@ -31,7 +29,7 @@ export default async function CrmPage() {
   const n = (v: number | null) => (v === null ? "—" : String(v));
   return (
     <Suite active="crm">
-      <CrmOverview radarEnabled={radarExternalEnabled()} lang={lang} />
+      <CrmOverview lang={lang} />
       <section className={s.hud} aria-labelledby="crm-ops" style={{ marginTop: 18 }}>
         <header className={s.header}>
           <div><p className={s.eyebrow}>{pick(lang, "Operaciones comerciales", "Commercial operations")}</p>
@@ -43,7 +41,6 @@ export default async function CrmPage() {
             <Link className={s.button} href="/admin/workspace/crm/tasks#new-task">{pick(lang, "+ Nueva tarea", "+ New task")}</Link>
           </div>
         </header>
-        <OpsLinks lang={lang} />
         {!ready && <p className={s.flash} data-tone="warn" role="status">{pick(lang, "La migración de ventas (20261102170000) no está aplicada en este entorno: las cifras de ventas no están disponibles.", "The sales migration (20261102170000) is not applied in this environment: sales figures are unavailable.")}</p>}
         <div className={s.stats}>
           <Link className={s.stat} href="/admin/workspace/crm/sales"><span>{pick(lang, "Ingresos contratados", "Contracted revenue")}</span><strong>{ready ? money(lang, m?.contracted ?? 0, m?.currency ?? "USD") : "—"}</strong><small>{ready ? `${pick(lang, "Cobrado", "Collected")} ${money(lang, m?.collected ?? 0, m?.currency ?? "USD")}` : ""}</small></Link>

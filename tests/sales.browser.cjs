@@ -565,7 +565,7 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
   await page.waitForURL(origin + '/admin/workspace/crm/leads');
   await page.getByRole('heading', { name: 'Tu jornada comercial' }).waitFor();
   await page.getByRole('heading', { name: 'Leads Pipeline' }).waitFor();
-  assert.ok(await page.getByRole('navigation', { name: 'Secciones principales del CRM' }).getByRole('link', { name: 'Ventas', exact: true }).isVisible());
+  assert.ok(await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Ventas', exact: true }).isVisible());
   const crmHome = await page.locator('#main').innerText();
   assert.doesNotMatch(crmHome, /desarrollo por Samuel|en desarrollo/i);
   await page.screenshot({ path: `${EVIDENCE}/crm-home.png`, fullPage: true });
@@ -573,14 +573,15 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
   const tabs = [['Leads Pipeline', /\/crm\/leads$/], ['Ventas', /\/crm\/sales$/], ['Clientes 360°', /\/crm\/clients$/]];
   for (const [name, url] of tabs) {
     await page.goto(origin + '/admin/workspace/crm/leads');
-    await page.getByRole('navigation', { name: 'Secciones principales del CRM' }).first().getByRole('link', { name, exact: true }).click();
+    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name, exact: true }).click();
     await page.waitForURL(url);
     assert.doesNotMatch(await page.locator('#main').innerText(), /desarrollo por Samuel/i, name);
   }
-  for (const [name, heading] of [['Radar / Lead Hunter', 'Lead Hunter'], ['Centro de actividad', 'Centro de actividad'], ['Avisos', 'Avisos comerciales y operativos'], ['Configuración', 'Configuración del CRM']]) {
+  for (const [group, name, heading] of [['Operaciones CRM', 'Radar / Lead Hunter', 'Lead Hunter'], ['Equipo', 'Centro de actividad', 'Centro de actividad'], ['Equipo', 'Avisos', 'Avisos comerciales y operativos'], ['Operaciones CRM', 'Configuración del CRM', 'Configuración del CRM']]) {
     await page.goto(origin + '/admin/workspace/crm/leads');
-    await page.getByText('Más herramientas del CRM', { exact: true }).first().click();
-    await page.getByRole('navigation', { name: 'Herramientas secundarias del CRM' }).first().getByRole('link', { name, exact: true }).click();
+    const navigation = page.getByRole('navigation', { name: 'Navegación principal' });
+    await navigation.locator('summary').filter({ hasText: group }).click();
+    await navigation.getByRole('link', { name, exact: true }).click();
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
   }
   assert.equal((await get('/admin/workspace/unknown-module', miguel)).status, 404, 'unknown module is 404, not a placeholder');
@@ -936,13 +937,17 @@ test('Nova Restaurant through the real app: one form, three departments, no dupl
     await matrix.setViewportSize({ width, height: 900 });
     for (const route of ['/admin/workspace/crm/sales', '/admin/workspace/crm/clients/' + clientId, '/admin/workspace/crm/calendar?date=2026-11-22']) {
       await matrix.goto(origin + route);
-      const primary = matrix.getByRole('navigation', { name: 'CRM primary sections' }).first();
-      assert.equal(await matrix.locator('nav[aria-label="Secondary CRM tools"] a[href="/admin/dev-bridge/ledger"]').count(),0,'Development ledger belongs in Dev Mode, not CRM tools');
+      if (width <= 900) await matrix.getByRole('button', { name: 'Open menu', exact: true }).click();
+      const primary = matrix.getByRole('navigation', { name: 'Main navigation' });
+      assert.equal(await primary.locator('a[href="/admin/dev-bridge/ledger"]').count(),0,'Development ledger belongs in Dev Mode');
+      const team = primary.locator('summary').filter({ hasText: 'Team' });
+      if (await team.locator('..').getAttribute('open') === null) await team.click();
       for (const name of ['Leads Pipeline', 'Sales', 'Clients 360°', 'Calendar', 'Tasks']) {
         const link = primary.getByRole('link', { name, exact: true });
         assert.ok(await link.isVisible(), name + ' visible at ' + width);
         assert.ok(await link.evaluate(el => { const r=el.getBoundingClientRect(), n=el.closest('nav').getBoundingClientRect(); return r.left >= n.left - 1 && r.right <= n.right + 1; }), name + ' fully inside its navigation at ' + width);
       }
+      if (width <= 900) await matrix.getByRole('button', { name: 'Close menu', exact: true }).click();
       if (route.includes('/calendar')) {
         const month = matrix.getByRole('grid', { name: 'Monthly calendar' });
         assert.ok(await month.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1), 'all seven month columns fit at ' + width);
