@@ -14,7 +14,7 @@ end $$;
 revoke all on function public.crm_public_inquiry(jsonb) from public, anon, authenticated;
 revoke all on function public.crm_growth_funnel_submit(jsonb) from public, anon, authenticated;
 -- Verify effective privileges, including inherited grants. Roll back the entire transaction on drift.
-do $
+do $$
 declare
   role_name text;
   signature text;
@@ -32,5 +32,5 @@ begin
       raise exception 'intake_wrapper_effective_grant_invalid';
     end if;
   end loop;
-end $;
+end $$;
 commit;
