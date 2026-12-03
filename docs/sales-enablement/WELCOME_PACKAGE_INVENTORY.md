@@ -1,6 +1,6 @@
 # Avalon — Employee Welcome Package / Paquete de bienvenida para vendedores
 
-**ID:** AVL-SALES-TEAM-001 C6 · **Versión:** 1.0-draft · **Fecha:** 2026-11-24 · **Estado:** PAQUETE DOCUMENTAL PREPARADO / VALIDACIÓN LEGAL, FINANCIERA, PRODUCTO Y OWNERS PENDIENTE.  
+**ID:** AVL-SALES-TEAM-001 C6 · **Versión:** 1.1-draft · **Fecha de revisión:** 2026-12-03 · **Estado:** PAQUETE DOCUMENTAL PREPARADO / VALIDACIÓN LEGAL, FINANCIERA, PRODUCTO Y OWNERS PENDIENTE.  
 **No contiene contratos de empleo ni políticas salariales aprobadas.** Este inventario es para integración futura dentro del Agent Portal EXISTENTE; no autoriza crear otra biblioteca, cuentas, roles, archivos privados ni mensajes automáticos.
 
 ## Carta de bienvenida — Español (BORRADOR INTERNO, NO ENVIADO)
@@ -33,7 +33,7 @@ Avalon Core Agency
 
 | ID | Documento (ruta en GitHub) | Versión | Idioma | Audiencia | Aprobación de contenido | Requisito de acceso al mostrarlo en Agent Portal |
 | --- | --- | --- | --- | --- | --- | --- |
-| AG-SAL-00 | [README.md](README.md) | 1.0-draft | ES/EN | Todo vendedor e instructor | EN REVISIÓN | Sesión Staff válida + grant autorizado |
+| AG-SAL-00 | [README.md](README.md) | 1.1-draft | ES/EN | Todo vendedor e instructor | EN REVISIÓN | Sesión Staff válida + grant autorizado |
 | AG-SAL-01 | [PLAYBOOK_ES.md](PLAYBOOK_ES.md) | 1.0-draft | ES | Vendedores ES, instructores | EN REVISIÓN | Sesión Staff válida + grant autorizado |
 | AG-SAL-02 | [PLAYBOOK_EN.md](PLAYBOOK_EN.md) | 1.0-draft | EN | Vendedores EN, instructores | EN REVISIÓN | Sesión Staff válida + grant autorizado |
 | AG-SAL-03 | [SCRIPTS_ES_EN.md](SCRIPTS_ES_EN.md) | 1.0-draft | ES/EN | Vendedores, supervisores | REQUIERE REVISIÓN LEGAL Y OWNERS | Sesión Staff válida + grant; **no envío integrado** |
@@ -42,9 +42,14 @@ Avalon Core Agency
 | AG-SAL-06 | [TRAINING_7_DAYS_ES_EN.md](TRAINING_7_DAYS_ES_EN.md) | 1.0-draft | ES/EN | Instructores, vendedores | UMBRAL Y PROGRAMA PENDIENTES DE OWNERS | Sesión Staff válida + grant; no emitir certificados automáticamente |
 | AG-SAL-07 | [DAILY_OPERATIONS_ES_EN.md](DAILY_OPERATIONS_ES_EN.md) | 1.0-draft | ES/EN | Vendedores, supervisores | REQUIERE FINANCE / LEGAL / OWNERS | Sesión Staff válida + grant; acceso CRM independiente |
 | AG-SAL-08 | [PRESENTATION_ES_EN.md](PRESENTATION_ES_EN.md) | 1.0-draft | ES/EN | Instructores, vendedores | REQUIERE BRAND / PRODUCT / LEGAL / OWNERS | Sesión Staff válida + grant; **no publicarlo como deck comercial** |
-| AG-SAL-09 | [WELCOME_PACKAGE_INVENTORY.md](WELCOME_PACKAGE_INVENTORY.md) | 1.0-draft | ES/EN | Instructor, dueño/operaciones | EN REVISIÓN | Sesión Staff válida + permiso de incorporación, sujeto a validación |
+| AG-SAL-09 | [WELCOME_PACKAGE_INVENTORY.md](WELCOME_PACKAGE_INVENTORY.md) | 1.1-draft | ES/EN | Instructor, dueño/operaciones | EN REVISIÓN | Sesión Staff válida + permiso de incorporación, sujeto a validación |
+| AG-SAL-10 | [AGENT_PORTAL_GUIDE_ES_EN.md](AGENT_PORTAL_GUIDE_ES_EN.md) | 1.0-draft | ES/EN | Vendedor e instructor | REVISIÓN PENDIENTE; manual histórico de candidato | Staff autenticado; grants reales verificados por Samuel |
+| AG-SAL-11 | [SECTOR_KIT_LOCAL_ES_EN.md](SECTOR_KIT_LOCAL_ES_EN.md) | 1.0-draft | ES/EN | Vendedores autorizados | REVISIÓN PENDIENTE; verificar catálogo y Legal | Staff autorizado; no contacto sin permiso |
+| AG-SAL-12 | [COMMERCIAL_JOURNEY_ES_EN.md](COMMERCIAL_JOURNEY_ES_EN.md) | 1.1-draft | ES/EN | Vendedores, supervisores y QA | EN REVISIÓN | Staff + grants de acción individuales; ningún acceso global |
+| AG-SAL-13 | [FIRST_TEN_CLIENTS_ES_EN.md](FIRST_TEN_CLIENTS_ES_EN.md) | 1.1-draft | ES/EN | Owners, vendedores y Finance | PLAN PROPUESTO; NO ACTIVADO | Staff autorizado; sin mensajes/campañas |
+| AG-SAL-14 | [RETENTION_ES_EN.md](RETENTION_ES_EN.md) | 1.1-draft | ES/EN | Account owner, Sales, Ops y Finance | EN REVISIÓN | Staff autorizado; cliente asignado y canal permitido |
 
-**Estado del inventario ≠ permiso técnico real.** Ningún archivo está “APPROVED FOR LIVE SALES”. Las rutas son referencias versionadas a documentos; las invitaciones, permisos por vendedor y la lectura privada corresponden a Agent Portal y sus custodios.
+**Estado del inventario ≠ permiso técnico real.** Corte 03-dic: #349 y #371 fusionados; #364 abierto. Confirmar release, permisos y sesión efectiva; el cargo por sí solo no autoriza acciones. El [recorrido comercial](COMMERCIAL_JOURNEY_ES_EN.md) reconcilia los procedimientos con los grants individuales observados. Ningún archivo está “APPROVED FOR LIVE SALES”. Las rutas son referencias versionadas a documentos; las invitaciones, permisos por vendedor y la lectura privada corresponden a Agent Portal y sus custodios.
 
 ## Incorporación del vendedor — procedimiento / Seller onboarding SOP
 | Paso | Actividad ES / EN | Responsable sugerido | Criterio de aceptación |
@@ -89,7 +94,7 @@ Avalon Core Agency
 
 ## Aceptación de C6
 - [x] Bienvenida ES/EN y procedimiento de incorporación escritos.
-- [x] Inventario de diez documentos con versión, idioma, audiencia, aprobación y acceso.
+- [x] Inventario de quince documentos con versión, idioma, audiencia, aprobación y acceso; [manifest.json](manifest.json) actualizado.
 - [x] Restricción explícita de NO crear un segundo distribuidor documental.
 - [x] Sin contratos laborales, salarios ni credenciales inventados.
 - [ ] Invitaciones o accesos reales creados — NO.
