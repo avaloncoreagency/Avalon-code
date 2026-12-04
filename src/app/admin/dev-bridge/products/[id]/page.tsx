@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/auth/session";
+import { checkProductPublication } from "@/lib/dev-bridge/product-publication";
 import { verifyProductRepository } from "@/lib/dev-bridge/product-repository";
 import { getLang } from "@/lib/i18n-server";
 import { pick } from "@/lib/i18n";
@@ -11,14 +12,15 @@ import { DevModeFrame } from "@/app/admin/settings/dev-mode/frame";
 import s from "@/app/admin/settings/dev-mode/dev-mode.module.css";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export default async function ProductContinuity({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ version?: string | string[] }>;
+  searchParams: Promise<{ version?: string | string[]; check?: string }>;
 }) {
   const { supabase } = await requireOwner();
   const { id } = await params;
-  const { version: requested } = await searchParams;
+  const { version: requested, check } = await searchParams;
   if (!isUuid(id) || (requested !== undefined && (typeof requested !== "string" || !isUuid(requested)))) notFound();
   const lang = await getLang();
   const t = (es: string, en: string) => pick(lang, es, en);
@@ -61,7 +63,20 @@ export default async function ProductContinuity({ params, searchParams }: {
   const repoUrl = repo?.state === "verified" && repo.commitOnBranch && ref
     ? `https://github.com/${repo.repository?.slug}/tree/${ref.commit_sha}`
     : null;
-  const stage = version.error || reference.error || catalog?.error ? t("Datos no disponibles", "Data unavailable")
+  const decision = check === "1" && selected ? await checkProductPublication(supabase, id, selected.id) : null;
+  const reasons = {
+    ready: t("Incorporación verificada para solicitar aprobación", "Incorporation verified for approval request"),
+    client: t("Pendiente de vincular al cliente", "Client link pending"),
+    source: t("Pendiente de versión sellada y revisión de fuente", "Sealed version and source review pending"),
+    repository: t("Pendiente de repositorio privado y commit verificable", "Private repository and verifiable commit pending"),
+    access: t("Pendiente de acceso independiente", "Independent access pending"),
+    recovery: t("Pendiente de evidencia de recuperación", "Recovery evidence pending"),
+    preview: t("Pendiente de Preview estática comprobable", "Verifiable static preview pending"),
+    mismatch: t("El contenido del commit no coincide con la versión sellada", "Commit contents differ from the sealed version"),
+    unavailable: t("Verificación incompleta: datos o permisos no disponibles", "Incomplete verification: data or permissions unavailable"),
+    reference_changed: t("La referencia cambió durante la consulta. Vuelve a verificar.", "The reference changed during the check. Verify again."),
+  };
+  const stage = decision ? reasons[decision] : version.error || reference.error || catalog?.error ? t("Datos no disponibles", "Data unavailable")
     : !selected ? t("Pendiente de código", "Source pending")
     : repo?.state !== "verified" || repo.commitOnBranch !== true ? t("Pendiente de repositorio", "Repository pending")
     : repo.access.miguel !== "ready" || repo.access.samuel !== "ready" ? t("Pendiente de acceso compartido", "Shared access pending")
@@ -76,6 +91,7 @@ export default async function ProductContinuity({ params, searchParams }: {
       <p role="status">{stage}</p>
       <div className={s.actions}>
         <Link className={s.link} href={pinned}>{t("Abrir ficha y handoff", "Open product and handoff")}</Link>
+        {selected && <Link className={s.link} prefetch={false} href={`?version=${selected.id}&check=1`}>{t("Comprobar incorporación", "Check incorporation")}</Link>}
         {selected && <Link className={s.link} href={pinned + "#pv"}>{t("Abrir Preview privada", "Open private preview")}</Link>}
         {project.data?.client_id && <Link className={s.link} href={`/admin/workspace/crm/clients/${project.data.client_id}`}>Clients 360</Link>}
       </div>
@@ -99,7 +115,7 @@ export default async function ProductContinuity({ params, searchParams }: {
         <li>{t("Preview registrada", "Recorded preview")} · {preview?.data?.state ?? unknown}{preview?.data?.checked_at && ` · ${preview.data.checked_at}`}</li>
         <li>{t("Recuperación registrada", "Recorded recovery")} · {recovered?.data ? <>{recovered.data.recorded_at} · <code>{recovered.data.archive_sha256}</code></> : unknown}</li>
       </ul>
-      <p>{t("Pendiente comprobar que los archivos de esta versión y la Preview corresponden al commit registrado.", "Pending verification that this version's files and preview match the recorded commit.")}</p>
+      <p>{t("La comprobación compara los archivos del commit y prepara la Preview privada de esta versión. La recuperación se acredita con el registro del ensayo independiente.", "The check compares the commit files and prepares the private preview of this version. Recovery uses the recorded independent restore evidence.")}</p>
     </section>
   </DevModeFrame>;
 }

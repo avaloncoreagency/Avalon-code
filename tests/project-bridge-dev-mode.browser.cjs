@@ -220,4 +220,17 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     }
     await context.close();
   }
+  await db.query("insert into os_source_reviews(project_id,version_id,evidence,reviewed_by) values($1,$2,'Synthetic source review',$3)",[pid,version,owners[0]]);
+  const releaseContext = await browser.newContext();
+  await releaseContext.addCookies([{name:'sb-127-auth-token',value:cookie(owners[0]),url:origin},{name:'avalon-lang',value:'es',url:origin}]);
+  const releasePage = await releaseContext.newPage();
+  await releasePage.goto(origin+'/admin/workspace/library/'+pid+'?version='+version);
+  await releasePage.getByLabel(/escribe PUBLICAR/).fill('PUBLICAR');
+  await releasePage.getByRole('button',{name:/Registrar aprobación/}).click();
+  await releasePage.getByRole('alert').filter({hasText:'Publicación bloqueada hasta verificar la continuidad'}).waitFor();
+  await releasePage.getByRole('link',{name:'Revisar evidencia en Dev Bridge'}).click();
+  await releasePage.getByRole('status').filter({hasText:'Pendiente de vincular al cliente'}).waitFor();
+  assert.equal((await db.query("select id from os_project_publish_approvals where version_id=$1",[version])).rows.length,0);
+  await releaseContext.close();
+
 });

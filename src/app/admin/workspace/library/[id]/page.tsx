@@ -20,6 +20,7 @@ import { approvePublication, assignClient, deployVersion, refreshDeployment, res
 import s from "@/components/library/library.module.css";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 const UUID = /^[0-9a-f-]{36}$/i;
 type Version = { id: string; number: number; kind: string; restored_from: string | null; source_tool: string; framework: string; entry_path: string | null; deployable: string; file_count: number; total_bytes: number; summary: { warnings?: string[] }; created_by: string; created_at: string };
 
@@ -67,6 +68,10 @@ export default async function LibraryProject({ params, searchParams }: { params:
         flags.error === "source_ref_invalid" ? <p role="alert">{pick(lang,"No se pudo vincular el repositorio. Revisa los datos.","Could not link the repository. Check the details.")}</p> :
         flags.ok === "source_reviewed" ? <p role="status">{pick(lang,"Revisión de fuente guardada.","Source review saved.")}</p> :
         flags.error === "source_review_required" ? <p role="alert">{pick(lang,"Esta versión requiere revisión de código fuente y evidencia.","This version needs source review and evidence.")}</p> :
+        flags.error === "continuity_required" && selected ? <p role="alert">
+          {pick(lang,"Publicación bloqueada hasta verificar la continuidad de esta versión.","Publishing is blocked until continuity is verified for this version.")}{" "}
+          <Link href={`/admin/dev-bridge/products/${id}?version=${selected.id}&check=1`}>{pick(lang,"Revisar evidencia en Dev Bridge","Review evidence in Dev Bridge")}</Link>
+        </p> :
         <Flash lang={lang} ok={flags.ok} error={flags.error} />}
       <section className={s.panel} aria-labelledby="pv"><h2 id="pv" className={s.anchor} tabIndex={-1}>{pick(lang, "Vista previa", "Preview")}</h2>
         {versions.error ? <p role="alert">{pick(lang, "No se pudieron cargar las versiones del proyecto.", "Project versions could not be loaded.")}</p> :
