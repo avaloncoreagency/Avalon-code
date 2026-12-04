@@ -14,15 +14,16 @@ const { buildPreview, PREVIEW_CSP } = load('src/lib/project-bridge/preview.ts');
 const { deploymentBody } = load('src/lib/project-bridge/vercel.ts');
 
 const MIGUEL = '00000000-0000-4000-8000-0000000000a1';
+const SAMUEL = '00000000-0000-4000-8000-0000000000b2';
 const STRANGER = '00000000-0000-4000-8000-0000000000c3';
 
 async function setup() {
   const db = new PGlite();
   await db.exec(fs.readFileSync('tests/sql/00_supabase_stub.sql', 'utf8'));
-  await db.exec(`insert into auth.users(id) values('${MIGUEL}'),('${STRANGER}')`);
+  await db.exec(`insert into auth.users(id) values('${MIGUEL}'),('${SAMUEL}'),('${STRANGER}')`);
   for (const file of fs.readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort()) {
     await db.exec(fs.readFileSync('supabase/migrations/' + file, 'utf8'));
-    if (file.startsWith('20261102053022')) await db.exec(`insert into agency_memberships values('${MIGUEL}','owner'),('${STRANGER}','operator')`);
+    if (file.startsWith('20261102053022')) await db.exec(`insert into agency_memberships values('${MIGUEL}','owner'),('${SAMUEL}','owner'),('${STRANGER}','operator')`);
   }
   const as = user => db.exec(`reset role;set request.jwt.claim.role='authenticated';set request.jwt.claim.sub='${user}';set role authenticated`);
   const q = async (sql, p) => (await db.query(sql, p)).rows;
@@ -83,9 +84,13 @@ test('acceptance path: import ZIP → private blobs → library record → files
   // Same content again → duplicate (no new version). New content → v2.
   const dup = await processImport(h.repo, h.store, await h.upload(staticSite('Avalon Demo v1', 'otra-carpeta/'), { project: first.projectId }));
   assert.equal(dup.status, 'duplicate');
-  const second = await processImport(h.repo, h.store, await h.upload(staticSite('Avalon Demo v2'), { project: first.projectId }));
+  await h.as(SAMUEL);
+  assert.equal((await h.repo.sealedVersion(first.projectId, first.versionId)).number, 1);
+  const second = await processImport(h.repo, h.store, await h.upload(staticSite('Avalon Demo v2'), { project: first.projectId, user: SAMUEL }));
   assert.equal(second.status, 'registered');
   assert.equal(second.number, 2);
+  await h.as(MIGUEL);
+  assert.equal((await h.repo.sealedVersion(first.projectId, second.versionId)).number, 2);
   const restored = (await h.one('select os_project_restore_version($1, $2) id', [first.versionId, 'volver a v1'])).id;
   assert.equal((await h.one('select number from os_project_versions where id=$1', [restored])).number, 3);
   assert.equal((await h.one('select content_digest from os_project_versions where id=$1', [restored])).content_digest,

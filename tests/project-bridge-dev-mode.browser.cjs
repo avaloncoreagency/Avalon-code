@@ -44,6 +44,13 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
   await db.exec(`set request.jwt.claims='{"aal":"aal2"}'`);
   await db.query(`insert into os_project_api_tokens(name,token_sha256,prefix,scopes,expires_at,source_project_id,source_version_id)
     values('QA reader',$1,'avb_GGGG',array['source:reference'],now()+interval '1 day',$2,$3)`,[digest,pid,version]);
+  const legacy = (await db.query("insert into os_projects(module,name) values('website','Website legacy QA') returning id")).rows[0].id;
+  const legacyImport = randomUUID();
+  await db.query("insert into os_project_imports(id,category,original_name,source_tool,archive_path,idempotency_key) values($1,'website','legacy.zip','manual',$2,'test-legacy-source')",[legacyImport,`incoming/${owners[0]}/${legacyImport}.zip`]);
+  const legacyVersion = (await db.query(`insert into os_project_versions(project_id,number,kind,import_id,source_tool,framework,entry_path,deployable,file_count,total_bytes,content_digest)
+    values($1,1,'import',$2,'manual','static','index.html','static',1,1,$3) returning id`,[legacy,legacyImport,'e'.repeat(64)])).rows[0].id;
+  await db.query("insert into os_project_files(version_id,path,sha256,size,mime) values($1,'index.html',$2,1,'text/html')",[legacyVersion,'e'.repeat(64)]);
+  await db.query("update os_project_versions set sealed=true where id=$1",[legacyVersion]);
   await db.exec('reset role; reset request.jwt.claims');
   const bridge = await startBridge(db,{users});
   t.after(() => bridge.close());
@@ -53,7 +60,7 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
   await new Promise(resolve=>reservation.close(resolve));
   const origin = 'http://localhost:'+port;
   const app = spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','--hostname','127.0.0.1','-p',String(port)],{
-    env:{PATH:process.env.PATH,HOME:process.env.HOME,APP_ORIGIN:origin,NEXT_PUBLIC_SUPABASE_URL:bridge.url,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'synthetic-key',BRIDGE_PUBLIC_READ_DISABLED:'true'},stdio:['ignore','pipe','pipe'],
+    env:{PATH:process.env.PATH,HOME:process.env.HOME,APP_ORIGIN:origin,NEXT_PUBLIC_SUPABASE_URL:bridge.url,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'synthetic-key',BRIDGE_PUBLIC_READ_DISABLED:'true',AVALON_PRODUCT_CONTINUITY_PROJECT_IDS:pid},stdio:['ignore','pipe','pipe'],
   });
   let log = '';
   app.stderr.on('data', chunk => { log += chunk; });
@@ -71,6 +78,24 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
       assert.match(response.headers.get('location'), /\/admin\/login/);
     }
   }
+  const continuity = origin+`/admin/dev-bridge/products/${pid}?version=${version}`;
+  for (const id of [null,operator]) {
+    const response = await fetch(continuity,{redirect:'manual',headers:id?{cookie:'sb-127-auth-token='+cookie(id)}:{}});
+    assert.equal(response.status,307);
+    assert.match(response.headers.get('location'), /\/admin\/login/);
+  }
+  for (const id of owners) {
+    const response = await fetch(continuity,{headers:{cookie:'sb-127-auth-token='+cookie(id)}});
+    assert.equal(response.status,200);
+    const html = await response.text();
+    assert.match(html,/Proyecto fuente QA/);
+    assert.match(html,/Pendiente de repositorio|Repository pending/);
+    assert.match(html,new RegExp('/admin/workspace/library/'+pid+'\\?version='+version+'#pv'));
+  }
+  const mismatched = await fetch(continuity.replace(version,randomUUID()),{
+    redirect:'manual',headers:{cookie:'sb-127-auth-token='+cookie(owners[0])},
+  });
+  assert.equal(mismatched.status,404);
   const route = origin+`/api/project-bridge/v1/source/${pid}/${version}`;
   const previewUrl = origin+`/admin/workspace/library/${pid}/preview?version=${version}&page=index.html`;
   for (const id of [null, operator]) {
@@ -202,4 +227,25 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
     }
     await context.close();
   }
+  await db.query("insert into os_source_reviews(project_id,version_id,evidence,reviewed_by) values($1,$2,'Synthetic source review',$3)",[pid,version,owners[0]]);
+  const releaseContext = await browser.newContext();
+  await releaseContext.addCookies([{name:'sb-127-auth-token',value:cookie(owners[0]),url:origin},{name:'avalon-lang',value:'es',url:origin}]);
+  const releasePage = await releaseContext.newPage();
+  await releasePage.goto(origin+'/admin/workspace/library/'+pid+'?version='+version);
+  await releasePage.getByLabel(/escribe PUBLICAR/).fill('PUBLICAR');
+  await releasePage.getByRole('button',{name:/Registrar aprobación/}).click();
+  await releasePage.getByRole('alert').filter({hasText:'Publicación bloqueada hasta verificar la continuidad'}).waitFor();
+  await releasePage.getByRole('link',{name:'Revisar evidencia en Dev Bridge'}).click();
+  await releasePage.getByRole('status').filter({hasText:'Pendiente de vincular al cliente'}).waitFor();
+  assert.equal((await db.query("select id from os_project_publish_approvals where version_id=$1",[version])).rows.length,0);
+  await db.query("insert into os_source_reviews(project_id,version_id,evidence,reviewed_by) values($1,$2,'Synthetic legacy source review',$3)",[legacy,legacyVersion,owners[0]]);
+  await releasePage.goto(origin+'/admin/dev-bridge/products/'+legacy+'?version='+legacyVersion);
+  await releasePage.getByText('Proyecto fuera del piloto.',{exact:false}).waitFor();
+  await releasePage.goto(origin+'/admin/workspace/library/'+legacy+'?version='+legacyVersion);
+  await releasePage.getByLabel(/escribe PUBLICAR/).fill('PUBLICAR');
+  await releasePage.getByRole('button',{name:/Registrar aprobación/}).click();
+  await releasePage.waitForURL(/ok=approved/);
+  assert.equal((await db.query("select id from os_project_publish_approvals where version_id=$1",[legacyVersion])).rows.length,1);
+  await releaseContext.close();
+
 });

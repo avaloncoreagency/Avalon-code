@@ -25,6 +25,9 @@ export async function SourceHandoffPanel({db,lang,project,version,versionUnavail
   return <section className={s.card} aria-labelledby="source-handoff-heading">
     <h2 id="source-handoff-heading">{es?"Continuar desarrollo":"Continue development"}</h2>
     <p>{es?"Genera el contexto de este producto y la versión seleccionada. No concede permisos ni ejecuta agentes. Compártelo únicamente en una sesión autorizada.":"Generate context for this product and the selected version. This does not grant access or execute agents. Share only in an authorized session."}</p>
+    <Link className={s.link} href={`/admin/dev-bridge/products/${project.id}${version ? "?version=" + version.id : ""}`}>
+      {es ? "Ver continuidad en Dev Bridge" : "View continuity in Dev Bridge"}
+    </Link>
     <CopyHandoff key={version?.id??project.id} text={text} lang={lang}/>
     {version && <Link className={s.link} href={"/admin/workspace/library/"+project.id+"/export?version="+version.id}>{es?"Exportar código privado de esta versión":"Export private source for this version"}</Link>}
   </section>;

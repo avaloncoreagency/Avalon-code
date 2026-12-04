@@ -39,3 +39,37 @@ For a Higgsfield-related PR, record the safe **source job ID (not personal detai
 
 ## Costs, ownership and rollback
 This uses existing GitHub Actions, no new subscription. Hourly checks may consume the repository's Actions quota; disable or revert the scheduled workflow if budgets become material. Public repo: do not publish customer or sensitive internal data. The UI and briefing are read-only. A rollback reverts this feature branch/PR; no Supabase migration, Auth/roles/secret, Vercel production deploy, or asset generation is performed here.
+
+## Product continuity
+
+Open **Settings → Developer Mode → Bridges → Continuity by product**. Select a product from Source Code Center or use **View continuity in Dev Bridge** on its Library record. Both paths retain the product ID and the selected sealed version. Use the existing Library controls for version history, ZIP download, recovery, private preview, and copyable Claude Code or Codex handoffs.
+
+The server checks the registered GitHub repository's numeric ID, private visibility, ownership by the configured GitHub organization ID, branch ancestry, and each owner's effective permissions. Configure `AVALON_PRODUCT_GITHUB_READ_TOKEN` as a server-side secret only, scoped to approved product repositories with the read permissions GitHub requires for repository metadata, branches, commits, and collaborator permission lookups. Set `AVALON_GITHUB_MIGUEL_LOGIN` and `AVALON_GITHUB_SAMUEL_LOGIN` to independently confirmed GitHub usernames. A denied provider read or missing configuration gives an unverified state. GitHub access remains managed by the organization.
+
+The Project Bridge preview and recovery evidence belong to a sealed ZIP version. The GitHub reference belongs to the product. Verify the artifact-to-commit match independently before marking a delivery verified. A Project Bridge deployment also requires its own server credential and approved Vercel scope. Never reuse deployment access for repository verification.
+
+### Incorporar un website en cinco pasos
+
+1. Miguel o Samuel habilita un repositorio **privado de la organización Avalon** y da acceso de escritura al otro propietario con su propia cuenta. Ambos comprueban que pueden clonar y abrir una rama. Claude Code o Codex trabaja en esa copia y entrega un PR con el commit exacto. El repositorio público de Avalon OS no recibe código privado.
+2. En **Project Bridge**, importa un ZIP del commit en el producto existente y vincúlalo a Clients 360. Usa un ZIP del repositorio con su raíz de archivo o registra la subcarpeta exacta del producto. Evita exportaciones que cambien los archivos, como artefactos de build mezclados con la fuente.
+3. Registra el repositorio, rama, SHA, ruta y siguiente tarea desde la ficha. Revisa el código y abre la Preview privada sellada. Para una aplicación que requiera build, revisa la evidencia aislada del build antes de pedir publicación. Este flujo de publicación admite sitios estáticos.
+4. Descarga el ZIP de la versión, guárdalo en almacenamiento privado independiente, comprueba su SHA-256 y reimpórtalo en un destino aislado. Registra la recuperación sobre la versión original solo después de comparar el manifiesto restaurado. Comparte el handoff copiable con el otro propietario.
+5. En **Dev Bridge → Continuidad del producto**, elige **Comprobar incorporación**. Para productos inscritos en el piloto, Project Bridge repite la comprobación antes de aceptar una nueva aprobación o iniciar una publicación en producción. La Preview privada sigue disponible para corregir pendientes. Publicar conserva la aprobación existente de una versión exacta y el uso único del permiso.
+
+El servidor consulta el archivo del commit en GitHub y compara su contenido con el manifiesto sellado. Utiliza `AVALON_PRODUCT_GITHUB_READ_TOKEN` con permiso de lectura de contenido además de los permisos de metadatos necesarios. En Vercel, contempla un entorno Preview seguro con Supabase aislado y la credencial de publicación de cliente únicamente cuando exista un proyecto cliente autorizado dentro del presupuesto. Una Preview privada comprobada no sustituye una prueba del dominio ni un despliegue de Vercel. La recuperación registrada corresponde a evidencia de un ensayo de los propietarios.
+
+
+### Piloto con una organización de GitHub Free
+
+La cuenta que aloja Avalon-code es una cuenta GitHub de tipo User. Conserva Avalon-code donde está. Crea una organización empresarial con otro nombre disponible y elige [GitHub Free](https://github.com/account/organizations/new?plan=free). Miguel crea la organización con su cuenta, invita a Samuel como propietario de la organización y Samuel acepta desde su propia cuenta. Desde [Nuevo repositorio](https://github.com/new), elige la organización como propietaria y **Private** como visibilidad. Usa un proyecto sintético. Un repositorio privado de una cuenta personal o de una organización diferente queda fuera del piloto.
+
+En [Variables de Avalon en Vercel](https://vercel.com/avalon-core-agency/avalon-core-agency/settings/environment-variables), usa exclusivamente la rama Preview del piloto y una base Supabase aislada. También se puede ejecutar el mismo piloto en local con el entorno aislado existente.
+
+| Variable del servidor | Valor |
+| --- | --- |
+| `AVALON_PRODUCT_GITHUB_ORG_ID` | ID numérico devuelto por `gh api orgs/NOMBRE --jq .id`, no el usuario ni el nombre visible |
+| `AVALON_PRODUCT_GITHUB_READ_TOKEN` | [Token fine-grained](https://github.com/settings/personal-access-tokens/new) con la organización como Resource owner, solo el repositorio piloto y permisos Contents y Metadata de lectura. Apruébalo en la organización si GitHub lo marca pendiente. |
+| `AVALON_GITHUB_MIGUEL_LOGIN` y `AVALON_GITHUB_SAMUEL_LOGIN` | Los dos nombres de usuario usados para aceptar la invitación |
+| `AVALON_PRODUCT_CONTINUITY_PROJECT_IDS` | El UUID del producto piloto que aparece en su URL de Biblioteca. Se admiten UUID separados por comas para ampliar el piloto. |
+
+GitHub Free permite repositorios privados, con límites en funciones avanzadas. No habilites servicios de pago ni workflows para este ensayo. No hace falta `AVALON_VERCEL_DEPLOY_TOKEN` para la Preview privada de Project Bridge. No cambies Production ni transfieras repositorios durante el piloto. La comprobación de incorporación está disponible en Dev Bridge y el bloqueo nuevo solo afecta los UUID inscritos en el entorno. Los demás productos siguen usando la revisión de fuente y la aprobación de una sola versión existentes. Para revertir el piloto, retira solo su UUID del entorno aislado.
