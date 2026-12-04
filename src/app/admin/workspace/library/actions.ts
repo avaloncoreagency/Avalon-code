@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { back, field, ownerForAction, uuidField } from "@/lib/os/actions";
 import { assertClientProject, clientProjectName, deployStatic, getDeployment, vercelConfig, VercelError } from "@/lib/project-bridge/vercel";
 import { loadVersionManifest } from "@/lib/project-bridge/manifest";
+import { requiresProductContinuity } from "@/lib/dev-bridge/product-rollout";
 import { checkProductPublication } from "@/lib/dev-bridge/product-publication";
 import { supabaseStore } from "@/lib/project-bridge/supabase";
 
@@ -70,7 +71,8 @@ export async function approvePublication(form: FormData) {
   const project = uuidField(form, "project_id"), version = uuidField(form, "version_id");
   if (!project || !version) back(LIB, { error: "invalid" });
   if (field(form, "confirm") !== "PUBLICAR") back(`${LIB}/${project}`, { error: "confirm_required" });
-  if (await checkProductPublication(supabase, project, version) !== "ready")
+  if (requiresProductContinuity(project, process.env.AVALON_PRODUCT_CONTINUITY_PROJECT_IDS) &&
+      await checkProductPublication(supabase, project, version) !== "ready")
     back(`${LIB}/${project}`, { version, error: "continuity_required" });
   const r = await supabase.from("os_project_publish_approvals").insert({ project_id: project, version_id: version, note: field(form, "note").slice(0, 500) });
   if (r.error) back(`${LIB}/${project}`, { error: r.error.message.includes("source_review_required") ? "source_review_required" : "approval_failed" });
@@ -96,7 +98,8 @@ export async function deployVersion(form: FormData) {
   try { assertClientProject(vercelProject); } catch { vercelProject = clientProjectName(p.data.name); }
   let approval: string | null = null;
   if (target === "production") {
-    if (await checkProductPublication(supabase, project, version) !== "ready")
+    if (requiresProductContinuity(project, process.env.AVALON_PRODUCT_CONTINUITY_PROJECT_IDS) &&
+      await checkProductPublication(supabase, project, version) !== "ready")
       back(path, { version, error: "continuity_required" });
     const a = await supabase.from("os_project_publish_approvals").select("id").eq("version_id", version).is("used_at", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!a.data) back(path, { error: "approval_required" });

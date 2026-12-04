@@ -5,7 +5,7 @@ type Account = "miguel" | "samuel";
 type Access = "ready" | "read_only" | "missing" | "unknown";
 type Repository = { id: number; slug: string; private: boolean; defaultBranch: string };
 type Result = {
-  state: "unavailable" | "invalid" | "public" | "foreign" | "verified";
+  state: "unavailable" | "invalid" | "public" | "personal" | "organization_unconfigured" | "foreign" | "verified";
   repository: Repository | null;
   commitOnBranch: boolean | null;
   access: Record<Account, Access>;
@@ -45,7 +45,13 @@ export async function verifyProductRepository(
 
   result.repository = { id: repo.id, slug: repo.full_name, private: repo.private, defaultBranch: repo.default_branch };
   if (repo.private !== true || repo.visibility !== "private") return { ...result, state: "public" };
-  if (String(repo.owner?.login ?? "").toLowerCase() !== "avaloncoreagency" || repo.owner?.type !== "Organization") {
+  if (repo.owner?.type === "User") return { ...result, state: "personal" };
+  const configuredOrg = env.AVALON_PRODUCT_GITHUB_ORG_ID?.trim();
+  if (!configuredOrg || !/^[1-9][0-9]*$/.test(configuredOrg) || !Number.isSafeInteger(Number(configuredOrg))) {
+    return { ...result, state: "organization_unconfigured" };
+  }
+  if (repo.owner?.type !== "Organization" || repo.owner.id !== Number(configuredOrg) ||
+      String(repo.owner.login ?? "").toLowerCase() !== slug.split("/")[0]) {
     return { ...result, state: "foreign" };
   }
 

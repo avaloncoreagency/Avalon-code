@@ -2,17 +2,18 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { verifyProductRepository } = require('../scripts/creative-bridge/continuity-loader.cjs')('src/lib/dev-bridge/product-repository.ts');
 
-const slug = 'avaloncoreagency/synthetic-product';
+const slug = 'avalon-products-qa/synthetic-product';
 const commit = 'a'.repeat(40);
 const tip = 'b'.repeat(40);
 const env = {
+  AVALON_PRODUCT_GITHUB_ORG_ID: '21021',
   AVALON_PRODUCT_GITHUB_READ_TOKEN: 'synthetic-only',
   AVALON_GITHUB_MIGUEL_LOGIN: 'fixture-miguel',
   AVALON_GITHUB_SAMUEL_LOGIN: 'fixture-samuel',
 };
 const repo = {
   id: 31415, full_name: slug, private: true, visibility: 'private', default_branch: 'main',
-  owner: { login: 'AvalonCoreAgency', type: 'Organization' },
+  owner: { login: 'Avalon-Products-QA', id: 21021, type: 'Organization' },
 };
 const reference = { slug, branch: 'work/fix', commit };
 function provider(meta = repo, overrides = {}) {
@@ -45,10 +46,11 @@ test('checks actual private organization repository, branch ancestry, and both i
   assert.deepEqual(evidence.access, { miguel: 'ready', samuel: 'ready' });
 });
 
-test('public and foreign repositories never trigger permissions or commit verification', async () => {
+test('public, personal and different organization IDs never trigger deeper checks', async () => {
   for (const [meta, expected] of [
     [{ ...repo, private: false, visibility: 'public' }, 'public'],
-    [{ ...repo, owner: { login: 'personal', type: 'User' } }, 'foreign'],
+    [{ ...repo, owner: { ...repo.owner, type: 'User' } }, 'personal'],
+    [{ ...repo, owner: { ...repo.owner, id: 999 } }, 'foreign'],
   ]) {
     const { paths, transport } = provider(meta);
     assert.equal((await verifyProductRepository(reference, env, transport)).state, expected);
@@ -63,6 +65,7 @@ test('aliased accounts, branch replacement and provider failures cannot verify a
   assert.equal(duplicate.commitOnBranch, null);
   assert.equal(paths.length, 2);
   assert.equal((await verifyProductRepository(reference, {}, transport)).state, 'unavailable');
+  assert.equal((await verifyProductRepository(reference, { ...env, AVALON_PRODUCT_GITHUB_ORG_ID: undefined }, provider().transport)).state, 'organization_unconfigured');
   assert.equal((await verifyProductRepository(reference, env, async () => { throw new Error('network'); })).state, 'unavailable');
 
   const wrong = provider(repo, {
@@ -72,4 +75,15 @@ test('aliased accounts, branch replacement and provider failures cannot verify a
   const evidence = await verifyProductRepository(reference, env, wrong.transport);
   assert.equal(evidence.commitOnBranch, false);
   assert.equal(evidence.access.samuel, 'read_only');
+});
+
+test('publication enforcement is disabled until exact product IDs are enrolled server-side', () => {
+  const { requiresProductContinuity } = require('../scripts/creative-bridge/continuity-loader.cjs')('src/lib/dev-bridge/product-rollout.ts');
+  const pilot = 'e189b6d0-379c-40e1-9fd8-121e3313c144';
+  const other = '40b1f3ab-55cb-43ef-af49-eca99867bff0';
+  assert.equal(requiresProductContinuity(pilot, undefined), false);
+  assert.equal(requiresProductContinuity(pilot, '  '), false);
+  assert.equal(requiresProductContinuity(pilot, '*, ' + other), false);
+  assert.equal(requiresProductContinuity(pilot, other + ', ' + pilot.toUpperCase()), true);
+  assert.equal(requiresProductContinuity(other, pilot), false);
 });

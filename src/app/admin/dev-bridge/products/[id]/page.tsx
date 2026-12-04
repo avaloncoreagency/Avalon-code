@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOwner } from "@/lib/auth/session";
+import { requiresProductContinuity } from "@/lib/dev-bridge/product-rollout";
 import { checkProductPublication } from "@/lib/dev-bridge/product-publication";
 import { verifyProductRepository } from "@/lib/dev-bridge/product-repository";
 import { getLang } from "@/lib/i18n-server";
@@ -59,6 +60,7 @@ export default async function ProductContinuity({ params, searchParams }: {
     missing: t("Sin acceso", "No access"),
     unknown,
   };
+  const enrolled = requiresProductContinuity(id, process.env.AVALON_PRODUCT_CONTINUITY_PROJECT_IDS);
   const pinned = sourceHref(id) + (selected ? "?version=" + selected.id : "");
   const repoUrl = repo?.state === "verified" && repo.commitOnBranch && ref
     ? `https://github.com/${repo.repository?.slug}/tree/${ref.commit_sha}`
@@ -89,6 +91,8 @@ export default async function ProductContinuity({ params, searchParams }: {
     <section className={s.card}>
       <h2>{t("Continuidad del producto", "Product continuity")}{project.data && ` · ${project.data.name}`}</h2>
       <p role="status">{stage}</p>
+      <p>{enrolled ? t("Control de publicación activo para este piloto.", "Publication enforcement is active for this pilot.")
+        : t("Proyecto fuera del piloto. Conserva el flujo habitual de aprobación.", "Project outside the pilot. The standard approval workflow applies.")}</p>
       <div className={s.actions}>
         <Link className={s.link} href={pinned}>{t("Abrir ficha y handoff", "Open product and handoff")}</Link>
         {selected && <Link className={s.link} prefetch={false} href={`?version=${selected.id}&check=1`}>{t("Comprobar incorporación", "Check incorporation")}</Link>}
@@ -100,7 +104,9 @@ export default async function ProductContinuity({ params, searchParams }: {
       <h3>{t("Repositorio empresarial", "Company repository")}</h3>
       <p>{repo?.state === "verified" ? t("GitHub confirma un repositorio privado de Avalon", "GitHub confirms an Avalon private repository")
         : repo?.state === "public" ? t("GitHub indica que el repositorio no es privado", "GitHub reports that the repository is not private")
-        : repo?.state === "foreign" ? t("El repositorio no está bajo la organización de Avalon", "The repository is outside the Avalon organization") : unknown}</p>
+        : repo?.state === "personal" ? t("El repositorio pertenece a una cuenta personal", "The repository belongs to a personal account")
+        : repo?.state === "organization_unconfigured" ? t("Falta configurar el ID de la organización autorizada", "The authorized organization ID is missing")
+        : repo?.state === "foreign" ? t("El repositorio no está bajo la organización autorizada", "The repository is outside the authorized organization") : unknown}</p>
       {repo?.repository && <p><code>{repo.repository.slug}</code> · ID {repo.repository.id} · {t("Rama principal", "Default branch")} <code>{repo.repository.defaultBranch}</code></p>}
       {ref && <p>{t("Referencia registrada del proyecto", "Recorded project reference")} <code>{ref.branch} · {ref.commit_sha}</code></p>}
       {repoUrl && <a className={s.link} rel="noreferrer" href={repoUrl}>{t("Abrir commit en GitHub", "Open commit on GitHub")}</a>}

@@ -54,13 +54,13 @@ test('uses only a signed GitHub archive redirect, strips no product files, and r
       ? new Response(null, { status: 302, headers: { location: 'https://codeload.github.com/signed-fixture' } })
       : new Response(bytes);
   };
-  assert.equal(await matchGitHubArchive('avaloncoreagency/fixture', commit, 'products/site', digest(entry), 'fixture-secret', mock), 'matched');
+  assert.equal(await matchGitHubArchive('avalon-products-qa/fixture', commit, 'products/site', digest(entry), 'fixture-secret', mock), 'matched');
   assert.ok(calls[0][0].endsWith('/zipball/' + commit));
   assert.equal(calls[1][1].headers, undefined);
   assert.equal(compareProductArchive(bytes, '', digest(entry)), false);
   assert.equal(compareProductArchive(bytes, 'products/site', digest(changed)), false);
   let callsToBadProvider = 0;
-  assert.equal(await matchGitHubArchive('avaloncoreagency/fixture', commit, '', digest(entry), 'fixture', async () => {
+  assert.equal(await matchGitHubArchive('avalon-products-qa/fixture', commit, '', digest(entry), 'fixture', async () => {
     callsToBadProvider++;
     return new Response(null, { status: 302, headers: { location: 'https://example.invalid/private' } });
   }), 'unavailable');
@@ -74,7 +74,7 @@ test('the publication decision requires every evidence item and refuses a change
   const expected = digest(entry);
   const file = { path: 'index.html', sha256: fileDigest(entry), size: entry.length };
   const ref = { repository_id: 'repo-id', branch: 'main', commit_sha: 'a'.repeat(40), source_path: '', updated_at: '2026-12-04' };
-  const verification = { state: 'verified', repository: { slug: 'avaloncoreagency/fixture' }, commitOnBranch: true, access: { miguel: 'ready', samuel: 'ready' } };
+  const verification = { state: 'verified', repository: { slug: 'avalon-products-qa/fixture' }, commitOnBranch: true, access: { miguel: 'ready', samuel: 'ready' } };
   const cases = [
     ['ready', {}, {}],
     ['client', { os_projects: { client_id: null } }, {}],
@@ -94,7 +94,7 @@ test('the publication decision requires every evidence item and refuses a change
       const rows = {
         os_projects: { client_id: 'client-id' }, os_project_versions: { file_count: 1, content_digest: expected, entry_path: 'index.html', deployable: 'static' },
         os_project_source_refs: ref, os_source_reviews: { version_id: 'version' }, os_source_recoveries: { id: 'recovery' },
-        os_dev_catalog: { repository_slug: 'avaloncoreagency/fixture', state: 'approved' },
+        os_dev_catalog: { repository_slug: 'avalon-products-qa/fixture', state: 'approved' },
         ...override,
       };
       const db = { from(table) {

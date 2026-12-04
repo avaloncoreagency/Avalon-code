@@ -1,3 +1,4 @@
+import { repositorySlug } from "../dev-mode/registry";
 import { inspectFiles } from "../project-bridge/inspect";
 import { BRIDGE_LIMITS } from "../project-bridge/policy";
 import { readZip } from "../project-bridge/zip";
@@ -19,13 +20,14 @@ export async function matchGitHubArchive(
   repository: string, commit: string, root: string, digest: string, token: string,
   transport: typeof fetch = fetch,
 ): Promise<"matched" | "mismatch" | "unavailable"> {
-  if (!/^avaloncoreagency\/[a-z0-9_.-]+$/i.test(repository) ||
+  const slug = repositorySlug("https://github.com/" + repository);
+  if (!slug ||
       !/^[a-f0-9]{40}$/.test(commit) ||
       (root && root.split("/").some(part => !part || part === "." || part === ".." || part.includes("\\")))) return "unavailable";
   const signal = AbortSignal.timeout(12000);
   const init = { cache: "no-store", redirect: "manual", signal } as const;
   try {
-    const location = await transport(`https://api.github.com/repos/${repository}/zipball/${commit}`, {
+    const location = await transport(`https://api.github.com/repos/${slug}/zipball/${commit}`, {
       ...init, headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
     });
     const signedUrl = new URL(location.headers.get("location") ?? "");
