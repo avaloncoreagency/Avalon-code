@@ -28,7 +28,7 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
   const link = (href:string,label:string) => <Link className={s.link} href={href}>{label}</Link>;
   let content;
   if (section === "bridges") {
-    content = <><p>{t("Elige el bridge según la tarea. Abrirlo consulta su estado; registrar una referencia no conecta ni instala un proveedor.","Choose a bridge for the task. Opening it reads its state; registering a reference does not connect or install a provider.")}</p><div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p><div className={s.actions}>{link(href,t(`Abrir ${name}`,`Open ${name}`))}{name === "Dev Bridge" && link("/admin/dev-bridge/ledger",t("Registro de desarrollo","Development ledger"))}</div></article>)}</div></>;
+    content = <><p>{t("Elige el bridge según la tarea. Abrirlo consulta su estado; registrar una referencia no conecta ni instala un proveedor.","Choose a bridge for the task. Opening it reads its state; registering a reference does not connect or install a provider.")}</p><div className={s.grid}>{BRIDGES.map(([name,href,es,en]) => <article className={s.card} key={name}><h3>{name}</h3><p>{t(es,en)}</p><div className={s.actions}>{link(href,t(`Abrir ${name}`,`Open ${name}`))}{name === "Dev Bridge" && <>{link("/admin/dev-bridge/ledger",t("Registro de desarrollo","Development ledger"))}{link(`${DEV_MODE}/source`,t("Continuidad por producto","Continuity by product"))}</>}</div></article>)}</div></>;
   } else if (section === "source") {
     const q = typeof query.q === "string" ? query.q.trim().slice(0,100) : "";
     const client = typeof query.client === "string" && isUuid(query.client) ? query.client : "";
@@ -66,6 +66,7 @@ export default async function DevSection({params,searchParams}:{params:Promise<{
           <p>{versions?.error ? t(...UNKNOWN) : version ? `v${version.number} · ${version.framework}${version.entry_path ? " · "+version.entry_path : ""}` : t("Sin fuente importada","No source imported")}</p>
           {version && <p>{version.reviewed_at ? t("Revisión registrada","Review recorded")+" · "+version.reviewed_at : t("Pendiente de revisión de fuente","Source review pending")}</p>}
           {link(sourceHref(project.id)+(version ? `?version=${version.id}` : ""),t("Archivos, versiones y respaldo","Files, versions and backup"))}
+          {link(`/admin/dev-bridge/products/${project.id}`+(version ? `?version=${version.id}` : ""),t("Ver continuidad en Dev Bridge","View continuity in Dev Bridge"))}
         </article>;
       })}</div>
       {page>0 && link(pageHref(page-1),t("Anterior","Previous"))}

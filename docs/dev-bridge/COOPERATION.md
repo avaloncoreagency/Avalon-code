@@ -39,3 +39,11 @@ For a Higgsfield-related PR, record the safe **source job ID (not personal detai
 
 ## Costs, ownership and rollback
 This uses existing GitHub Actions, no new subscription. Hourly checks may consume the repository's Actions quota; disable or revert the scheduled workflow if budgets become material. Public repo: do not publish customer or sensitive internal data. The UI and briefing are read-only. A rollback reverts this feature branch/PR; no Supabase migration, Auth/roles/secret, Vercel production deploy, or asset generation is performed here.
+
+## Product continuity
+
+Open **Settings → Developer Mode → Bridges → Continuity by product**. Select a product from Source Code Center or use **View continuity in Dev Bridge** on its Library record. Both paths retain the product ID and the selected sealed version. Use the existing Library controls for version history, ZIP download, recovery, private preview, and copyable Claude Code or Codex handoffs.
+
+The server checks the registered GitHub repository's numeric ID, private visibility, Avalon organization ownership, branch ancestry, and each owner's effective permissions. Configure `AVALON_PRODUCT_GITHUB_READ_TOKEN` as a server-side secret only, scoped to approved product repositories with the read permissions GitHub requires for repository metadata, branches, commits, and collaborator permission lookups. Set `AVALON_GITHUB_MIGUEL_LOGIN` and `AVALON_GITHUB_SAMUEL_LOGIN` to independently confirmed GitHub usernames. A denied provider read or missing configuration gives an unverified state. GitHub access remains managed by the organization.
+
+The Project Bridge preview and recovery evidence belong to a sealed ZIP version. The GitHub reference belongs to the product. Verify the artifact-to-commit match independently before marking a delivery verified. A Project Bridge deployment also requires its own server credential and approved Vercel scope. Never reuse deployment access for repository verification.

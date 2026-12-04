@@ -71,6 +71,24 @@ test('Dev Mode: owner navigation, same source, catalog write, operator denial an
       assert.match(response.headers.get('location'), /\/admin\/login/);
     }
   }
+  const continuity = origin+`/admin/dev-bridge/products/${pid}?version=${version}`;
+  for (const id of [null,operator]) {
+    const response = await fetch(continuity,{redirect:'manual',headers:id?{cookie:'sb-127-auth-token='+cookie(id)}:{}});
+    assert.equal(response.status,307);
+    assert.match(response.headers.get('location'), /\/admin\/login/);
+  }
+  for (const id of owners) {
+    const response = await fetch(continuity,{headers:{cookie:'sb-127-auth-token='+cookie(id)}});
+    assert.equal(response.status,200);
+    const html = await response.text();
+    assert.match(html,/Proyecto fuente QA/);
+    assert.match(html,/Pendiente de repositorio|Repository pending/);
+    assert.match(html,new RegExp('/admin/workspace/library/'+pid+'\\?version='+version+'#pv'));
+  }
+  const mismatched = await fetch(continuity.replace(version,randomUUID()),{
+    redirect:'manual',headers:{cookie:'sb-127-auth-token='+cookie(owners[0])},
+  });
+  assert.equal(mismatched.status,404);
   const route = origin+`/api/project-bridge/v1/source/${pid}/${version}`;
   const previewUrl = origin+`/admin/workspace/library/${pid}/preview?version=${version}&page=index.html`;
   for (const id of [null, operator]) {
